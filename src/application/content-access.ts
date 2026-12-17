@@ -190,6 +190,11 @@ interface ContentAccessOperations {
   readonly resolvePublicArtifact: (
     artifactId: string,
   ) => Effect.Effect<PublishedVersion, ContentAccessFailure>;
+  /** Resolve an artifact's current version by id for a member who may read it. */
+  readonly resolveReadableArtifact: (
+    principal: Principal,
+    artifactId: string,
+  ) => Effect.Effect<PublishedVersion, ContentAccessFailure>;
 }
 
 /** Owns public-link and private version-scoped browser authorization. */
@@ -410,6 +415,15 @@ function makeContentAccessService(
   const resolvePublicArtifact = (artifactId: string) =>
     visibility.requirePublicArtifact(artifactId);
 
+  const resolveReadableArtifact = Effect.fn(
+    "ContentAccessService.resolveReadableArtifact",
+  )(function*(principal: Principal, artifactId: string) {
+    const current = yield* visibility.requireCurrentVersionById(principal, artifactId);
+    yield* projects.getProject({principal, projectId: current.artifact.projectId});
+    yield* authorization.requireArtifactRead(principal);
+    return current;
+  });
+
   return ContentAccessService.of({
     authorizePreviewContent,
     authorizeVersionContent,
@@ -417,6 +431,7 @@ function makeContentAccessService(
     issueContentBootstrap,
     issuePreviewLease,
     resolvePublicArtifact,
+    resolveReadableArtifact,
   });
 }
 

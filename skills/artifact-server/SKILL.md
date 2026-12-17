@@ -42,7 +42,10 @@ steps separate and state which installation is affected before changing it.
 
 ## Report the result
 
-After publication, give the full-screen review-and-comment link first. Give the
-raw immutable artifact link second when it is useful. Include the server,
-project ID, artifact ID, and exact version ID in technical details rather than
-making the user reconstruct them.
+After publication, give the user one link: the stable artifact link
+(`links.artifact`). It always opens the newest version full screen, and open
+tabs follow later versions by themselves, so an update needs no new link. Give
+the exact-version Review link only when the user asks for one version, and the
+raw link only when it is useful. Include the server, project ID, artifact ID,
+and exact version ID in technical details rather than making the user
+reconstruct them.

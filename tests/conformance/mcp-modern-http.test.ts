@@ -159,7 +159,7 @@ describe("modern MCP HTTP", () => {
     expect(discoveryResult.supportedVersions).toEqual([protocolVersion]);
     expect(discoveryResult.instructions).toContain("artifact_create_upload");
     expect(discoveryResult.instructions).toContain("actual files");
-    expect(discoveryResult.instructions).toContain("links.review first");
+    expect(discoveryResult.instructions).toContain("give the user links.artifact");
     expect(discoveryResult.instructions).toContain(
       "artifact_open returns reviewUrl for exact full-screen Review",
     );
@@ -454,9 +454,8 @@ describe("modern MCP HTTP", () => {
     const committed = publicationCommitResultSchema.parse(commitResult.structuredContent);
     expect(committed.replayed).toBe(false);
     expect(commitResult.content[0]?.text).toBe([
-      "Published \"MCP publication proof\".",
-      `Review and comment: ${committed.links.review}`,
-      `Raw artifact: ${committed.links.version}`,
+      "Published \"MCP publication proof\" (v1).",
+      `Open: ${committed.links.artifact}`,
     ].join("\n"));
     expect(Object.fromEntries(new URL(committed.links.review).searchParams)).toEqual({
       artifact: committed.artifact.id,

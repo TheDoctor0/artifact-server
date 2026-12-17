@@ -148,6 +148,14 @@ interface ArtifactVisibilityOperations {
     artifactId: string,
   ) => Effect.Effect<VisiblePublishedVersion, GateFailure>;
   /**
+   * Read the current version of an artifact by id alone, in whichever project
+   * holds it, for a principal who may see it.
+   */
+  readonly requireCurrentVersionById: (
+    principal: Principal,
+    artifactId: string,
+  ) => Effect.Effect<VisiblePublishedVersion, GateFailure>;
+  /**
    * Read the current version of an artifact by id alone for an anonymous
    * public-link request. Anything but a public link answers that a content
    * session is required, the same for restricted and account-required.
@@ -269,6 +277,15 @@ function makeArtifactVisibilityService(
     return {...current, artifact};
   });
 
+  const requireCurrentVersionById = Effect.fn(
+    "ArtifactVisibilityService.requireCurrentVersionById",
+  )(function*(principal: Principal, artifactId: string) {
+    const current = yield* repository.findCurrentVersion(null, artifactId);
+    const artifact = yield* admit(principal, current?.artifact ?? null);
+    if (current === null) return yield* notFound();
+    return {...current, artifact};
+  });
+
   const requirePublicArtifact = Effect.fn(
     "ArtifactVisibilityService.requirePublicArtifact",
   )(function*(artifactId: string) {
@@ -367,6 +384,7 @@ function makeArtifactVisibilityService(
     requireArtifactIncludingDeleted,
     requireContentHolder,
     requireCurrentVersion,
+    requireCurrentVersionById,
     requireCurrentVersionForHolder,
     requirePublicArtifact,
   });

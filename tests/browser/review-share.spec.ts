@@ -41,7 +41,7 @@ test("CMT-017-B CMT-017-F PRV-006-B AUTH-036-B: recipients open the shared file,
     link.searchParams.set("path", nestedPath);
     link.searchParams.set("mode", "annotate");
     const review = await copied("Copy Review link", link.href);
-    const latest = await copied("Copy latest link", first.links.artifact);
+    const latest = await copied("Copy link", `${first.links.artifact}?mode=annotate`);
     const raw = await copied("Copy raw link", first.links.version);
     await share.getByRole("button", {name: "Review with an agent"}).click();
     const prompt = await share.getByRole("textbox", {name: "Review prompt"}).inputValue();
@@ -65,8 +65,10 @@ test("CMT-017-B CMT-017-F PRV-006-B AUTH-036-B: recipients open the shared file,
     await recipient.getByRole("button", {name: /Comments/u}).click();
     await expect(recipient.getByText("First version discussion")).toBeVisible();
     await recipient.goto(latest);
-    await expect(recipient).toHaveURL(second.links.version);
-    await expect(recipient.getByRole("heading")).toHaveText("Current entry");
+    await expect(recipient).toHaveURL(/version=latest/u);
+    await expect(recipient).toHaveURL(/mode=annotate/u);
+    await expect(recipient.frameLocator(".as-live-swap__layer[data-state='shown'] .as-artifact-frame")
+      .frameLocator("iframe").getByRole("heading")).toHaveText("Current entry");
     await recipient.goto(`${server.baseUrl}/review/${first.artifact.id}`);
     await expect(recipient).toHaveURL(second.links.version);
     expect((await recipient.goto(raw))?.status()).toBe(401);
@@ -102,13 +104,14 @@ test("CMT-017-F PRV-006-B: clipboard denial on a narrow phone selects the comple
     await expect.poll(() => share.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     await share.getByRole("combobox", {name: "Open in"}).selectOption("interact");
     url.searchParams.set("mode", "interact");
-    const address = share.getByRole("textbox", {name: "Review link"});
-    await expect(address).toHaveValue(url.href);
-    await share.getByRole("button", {name: "Copy Review link"}).tap();
+    const live = `${first.links.artifact}?mode=interact`;
+    const address = share.getByRole("textbox", {name: "Link", exact: true});
+    await expect(address).toHaveValue(live);
+    await share.getByRole("button", {name: "Copy link"}).tap();
     await expect(share.getByRole("alert")).toContainText("Clipboard unavailable");
     await expect(address).toBeFocused();
     expect(await address.evaluate((field: HTMLInputElement) =>
-      field.value.slice(field.selectionStart ?? 0, field.selectionEnd ?? 0))).toBe(url.href);
+      field.value.slice(field.selectionStart ?? 0, field.selectionEnd ?? 0))).toBe(live);
     await expect(share.getByRole("button", {name: "Copied"})).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
@@ -116,12 +119,13 @@ test("CMT-017-F PRV-006-B: clipboard denial on a narrow phone selects the comple
     await expect(page.getByRole("button", {name: "Interact mode"})).toBeVisible();
     await trigger.tap();
     await expect(share.getByRole("combobox", {name: "Open in"})).toHaveValue("interact");
-    await expect(address).toHaveValue(url.href);
+    await expect(address).toHaveValue(live);
+    await expect(share.getByRole("textbox", {name: "Review link"})).toHaveValue(url.href);
     await context.grantPermissions(["clipboard-read", "clipboard-write"], {origin: server.baseUrl});
-    await share.getByRole("button", {name: "Copy Review link"}).tap();
+    await share.getByRole("button", {name: "Copy link"}).tap();
     await expect(share.getByRole("button", {name: "Copied"})).toBeVisible();
     await expect(share.getByRole("alert")).toHaveCount(0);
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url.href);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(live);
   } finally {
     await stopBrowserFixture(fixture);
   }
@@ -150,8 +154,8 @@ test("AUTH-004-B AUTH-004-F CMT-017-F: access follows the release, recovers a re
     const publish = share.getByRole("radio", {name: /Public link/u});
     const members = share.getByRole("radio", {name: /Signed-in members/u});
     const save = share.getByRole("button", {name: /Save access for/u});
-    const latest = share.getByRole("textbox", {name: "latest link"});
-    await expect(share.getByText(/only while the release is public/u)).toBeVisible();
+    const latest = share.getByRole("textbox", {name: "Link", exact: true});
+    await expect(share.getByText("Signed-in members only")).toBeVisible();
     expect((await page.request.get(await latest.inputValue())).status()).toBe(401);
     await manage.click();
     await expect(share.getByText(/You’re viewing v1/u)).toBeVisible();
@@ -189,7 +193,7 @@ test("AUTH-004-B AUTH-004-F CMT-017-F: access follows the release, recovers a re
     expect((await fetch(first.links.artifact)).status).toBe(401);
     await publish.check();
     await save.click();
-    await expect(share.getByRole("heading", {name: "Review version 1"})).toBeVisible();
+    await expect(share.getByRole("heading", {name: "This version (v1)"})).toBeVisible();
     await expect(share.getByText(/now v3/u)).toBeVisible();
     await expect(share.getByRole("textbox", {name: "raw link"})).toHaveValue(first.links.version);
     const redirect = await fetch(first.links.artifact, {redirect: "manual"});
@@ -199,7 +203,7 @@ test("AUTH-004-B AUTH-004-F CMT-017-F: access follows the release, recovers a re
     await members.check();
     await expect(share.getByText(/cannot be recalled/u)).toBeVisible();
     await save.click();
-    await expect(share.getByText(/only while the release is public/u)).toBeVisible();
+    await expect(share.getByText("Signed-in members only")).toBeVisible();
     expect((await fetch(first.links.artifact)).status).toBe(401);
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(new RegExp(first.version.id, "u"));

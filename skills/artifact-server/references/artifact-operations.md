@@ -37,8 +37,8 @@ The CLI owns local file inspection, symlink policy, media types, SHA-256 hashing
 - `artifact_capabilities`: inspect limits, sharing modes, project rules, and deployment mode.
 - `project_list`: resolve a project when more than one exists.
 - `artifact_list`: list artifacts; use `projectId`, exact `tag`, cursor, and bounded limit when relevant.
-- `artifact_get`: obtain current metadata, manifest, current version ID, tags, access, `current.links.review` for exact full-screen Review, and `links.artifact` for moving latest in one call.
-- `artifact_open`: obtain `reviewUrl` for exact full-screen Review and `browserUrl` for raw immutable content for the current or an exact saved version. Prefer `reviewUrl` for human handoff. Never describe `browserUrl` as Review.
+- `artifact_get`: obtain current metadata, manifest, current version ID, tags, access, `links.artifact` (the stable link that always opens the newest version), and `current.links.review` for one exact version in full-screen Review, in one call.
+- `artifact_open`: obtain `reviewUrl` for exact full-screen Review and `browserUrl` for raw immutable content for the current or an exact saved version. For human handoff prefer `links.artifact` from `artifact_get`. Never describe `browserUrl` as Review.
 - `artifact_version_list`: list immutable versions newest first.
 - `artifact_diff`: compare two exact version IDs.
 
@@ -70,11 +70,13 @@ For publication, collect these fields from the structured result:
 - project ID;
 - artifact ID;
 - exact version ID;
-- full-screen review link, stable artifact link, and exact-version raw link;
+- stable artifact link, exact-version review link, and exact-version raw link;
 - access setting.
 
-Present the full-screen review link first because it is the primary human link
-for viewing and commenting on the exact published version. Present the raw
-immutable link second when direct artifact content is useful.
+Present only the stable artifact link (`links.artifact`). It opens the newest
+version full screen in Review for signed-in members, asks anyone else to sign
+in unless the artifact is public, and keeps open tabs on the newest version.
+Give the exact-version review link only when the user asks for one version,
+and the raw link only when direct artifact content is useful.
 
 For comparisons, summarize added, removed, renamed, and changed files and link the compared versions. For a mutation, report the new current version ID or confirm that the current immutable version did not change, as appropriate.

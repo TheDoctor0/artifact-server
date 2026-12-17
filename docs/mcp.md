@@ -71,9 +71,9 @@ Every successful publication returns structured data and a short text summary.
 }
 ```
 
-The server instructions tell the agent to share `links.review` first. This link opens the exact version full screen with comments.
+The server instructions tell the agent to share `links.artifact`. It always opens the newest version full screen, and open tabs follow later versions, so an update needs no new link. See [The live link](./review-mode.md#the-live-link).
 
-`links.artifact` follows the current version. `links.version` opens the immutable raw artifact without the Artifact Server interface.
+`links.review` opens one exact version with its comments. `links.version` opens the immutable raw artifact without the Artifact Server interface.
 
 The agent must not place bootstrap URLs, access tokens, or credentials in chat.
 

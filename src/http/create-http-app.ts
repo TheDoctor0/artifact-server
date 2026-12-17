@@ -24,6 +24,7 @@ import {
   InstallationAccessService,
 } from "../application/installation-access.js";
 import { InteractiveLoginService } from "../application/interactive-login.js";
+import {publicLiveViewerResponse} from "./public-live-viewer.js";
 import { ProjectManagementService } from "../application/project-management.js";
 import {ProjectGitHistoryService} from
   "../application/project-git-history.js";
@@ -2639,12 +2640,69 @@ export function createHttpApp(
     }, 201);
   });
 
+  app.get("/artifacts/:artifactId/current", async (context) => {
+    const current = await publicArtifactOrNull(
+      context,
+      dependencies,
+      context.req.param("artifactId"),
+    );
+    if (current === null) return artifactMissingResponse(context);
+    const response = context.json({
+      contentUrl: versionBrowserUrl(
+        responseApplicationUrl(context, dependencies),
+        dependencies.contentDomain,
+        current.version.contentToken,
+      ),
+      name: current.artifact.name,
+      versionId: current.version.id,
+      versionNumber: current.version.number,
+    });
+    response.headers.set("Cache-Control", "no-store");
+    return response;
+  });
+
   app.get("/artifacts/:artifactId", async (context) => {
+    const artifactId = context.req.param("artifactId");
+    if (isDocumentNavigation(context) && context.req.query("raw") === undefined) {
+      const principal = await optionalSessionPrincipal(context, dependencies);
+      if (principal !== null) {
+        const readable = await readableArtifactOrNull(
+          context,
+          dependencies,
+          principal,
+          artifactId,
+        );
+        if (readable !== null) {
+          return withoutStorage(context.redirect(
+            liveReviewPath(
+              readable.artifact.projectId,
+              readable.artifact.id,
+              context.req.query("mode"),
+            ),
+            302,
+          ));
+        }
+      }
+      const publicCurrent = await publicArtifactOrNull(context, dependencies, artifactId);
+      if (publicCurrent !== null) {
+        return publicLiveViewerResponse(
+          dependencies.contentDomain,
+          context.req.method === "HEAD" ? "HEAD" : "GET",
+        );
+      }
+      if (principal !== null) return artifactMissingResponse(context);
+      return withoutStorage(await serveWebAsset(
+        context,
+        dependencies,
+        "/review.html",
+        "application-shell",
+      ));
+    }
     const current = await runHttpApplicationEffect(
       context,
       dependencies,
       ContentAccessService.use((contentAccess) =>
-        contentAccess.resolvePublicArtifact(context.req.param("artifactId"))
+        contentAccess.resolvePublicArtifact(artifactId)
       ),
     );
     const versionUrl = versionBrowserUrl(
@@ -2746,6 +2804,103 @@ function artifactMissingResponse(context: Context): Response {
   // A negative answer must not outlive a later publish in a shared cache.
   response.headers.set("Cache-Control", "no-store");
   return response;
+}
+
+/** The live Review location for one artifact: current version, full screen. */
+function liveReviewPath(
+  projectId: string,
+  artifactId: string,
+  mode: string | undefined,
+): string {
+  const search = new URLSearchParams({
+    artifact: artifactId,
+    project: projectId,
+    version: "latest",
+    view: "focus",
+  });
+  if (mode === "annotate" || mode === "interact") search.set("mode", mode);
+  return `/review?${search.toString()}`;
+}
+
+/** A top-level browser navigation, as opposed to a script, agent, or CLI fetch. */
+function isDocumentNavigation(context: Context): boolean {
+  const destination = context.req.header("sec-fetch-dest");
+  if (destination !== undefined) return destination === "document";
+  return context.req.header("accept")?.includes("text/html") ?? false;
+}
+
+function withoutStorage(response: Response): Response {
+  response.headers.set("Cache-Control", "no-store");
+  return response;
+}
+
+/**
+ * The principal behind the request's application session, or null when the
+ * request carries none or one that no longer authenticates. Provider and
+ * repository failures still surface, so an outage never looks signed out.
+ */
+async function optionalSessionPrincipal(
+  context: Context<HttpEnvironment>,
+  dependencies: HttpAppDependencies,
+): Promise<Principal | null> {
+  const parsed = sessionTokenSchema.safeParse(
+    getCookie(context, applicationCookieNames(dependencies).session),
+  );
+  if (!parsed.success) return null;
+  return runHttpApplicationEffect(
+    context,
+    dependencies,
+    AuthenticationService.use((authentication) =>
+      authentication.authenticateApplicationSession(
+        Redacted.make(parsed.data, {label: "application-session"}),
+      )
+    ).pipe(
+      Effect.map((authenticated): Principal | null => authenticated.principal),
+      Effect.catchTag("AuthenticationRequired", () => Effect.succeed(null)),
+      Effect.catchTag("AuthorizationDenied", () => Effect.succeed(null)),
+      Effect.catchTag("IdentityAdmissionDenied", () => Effect.succeed(null)),
+    ),
+  );
+}
+
+/** The artifact's current version when the principal may read it, else null. */
+function readableArtifactOrNull(
+  context: Context<HttpEnvironment>,
+  dependencies: HttpAppDependencies,
+  principal: Principal,
+  artifactId: string,
+): Promise<PublishedVersion | null> {
+  return runHttpApplicationEffect(
+    context,
+    dependencies,
+    ContentAccessService.use((contentAccess) =>
+      contentAccess.resolveReadableArtifact(principal, artifactId).pipe(
+        Effect.map((current): PublishedVersion | null => current),
+        Effect.catchTag("ArtifactNotFound", () => Effect.succeed(null)),
+        Effect.catchTag("ProjectNotFound", () => Effect.succeed(null)),
+        Effect.catchTag("AuthorizationDenied", () => Effect.succeed(null)),
+      )
+    ),
+  );
+}
+
+/** The artifact's current version while it is public, else null. */
+function publicArtifactOrNull(
+  context: Context<HttpEnvironment>,
+  dependencies: HttpAppDependencies,
+  artifactId: string,
+): Promise<PublishedVersion | null> {
+  return runHttpApplicationEffect(
+    context,
+    dependencies,
+    ContentAccessService.use((contentAccess) =>
+      contentAccess.resolvePublicArtifact(artifactId).pipe(
+        Effect.map((current): PublishedVersion | null => current),
+        Effect.catchTag("ArtifactNotFound", () => Effect.succeed(null)),
+        Effect.catchTag("ContentSessionRequired", () => Effect.succeed(null)),
+      )
+    ),
+  );
 }
 
 async function resolvePublicShortLink(
@@ -3221,7 +3376,7 @@ function publicLinkInventoryPageResponse(
       artifact: item.artifact,
       currentVersion: item.currentVersion,
       links: {
-        public: artifactBrowserUrl(requestUrl, item.artifact.id),
+        public: `${artifactBrowserUrl(requestUrl, item.artifact.id)}?raw=1`,
       },
       project: item.project,
     })),

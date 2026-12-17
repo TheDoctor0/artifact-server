@@ -68,6 +68,7 @@ import {CompareVersions, useVersionComparison} from "./review-comparison.tsx";
 import {ReviewPreview} from "./review-preview.tsx";
 import {ReviewProjectPicker} from "./review-project-picker.tsx";
 import {
+  artifactLinkId,
   isSettingsPath,
   readReviewLocation,
   rememberReview,
@@ -86,6 +87,7 @@ import {ReviewKeyboardShortcuts, SingleKeyShortcuts, useReviewShortcuts} from ".
 import {phoneScreen, useReviewPanels} from "./use-review-panels.ts";
 import {useReviewResizablePanel} from "./use-review-resizable-panel.ts";
 import {useWebmcp, type WebmcpBindings} from "./webmcp.tsx";
+import {useLiveVersion} from "./use-live-version.ts";
 
 type ReviewTheme = "dawn" | "moon";
 type InspectorTab = "comments" | "details" | "files" | "history";
@@ -152,6 +154,10 @@ export function ReviewApp() {
         inSettings ? import("./review-settings.tsx").catch(() => null) : null,
       ]);
       setReviewSettings(() => screens?.ReviewSettings ?? null);
+      if (artifactLinkId() !== null) {
+        window.location.replace(window.location.pathname);
+        return;
+      }
       setSession(loadedSession);
       setProjects(loadedProjects);
       setSessionState("ready");
@@ -324,6 +330,7 @@ function ArtifactReview({
     initialLocation.path,
   );
   const [modeOverride, setModeOverride] = useState(initialLocation.mode);
+  const [live, setLive] = useState(initialLocation.live === true);
   const [reviewModeRestoration, setReviewModeRestoration] = useState(0);
   const [detailRecord, setDetails] = useState<ArtifactDetails | null>(null);
   const details = detailRecord?.artifact.id === selectedArtifactId
@@ -419,6 +426,7 @@ function ArtifactReview({
   });
   const followCommentVersion = useCallback((versionId: string): void => {
     setDetailError(null);
+    setLive(false);
     setSelectedVersionId(versionId);
     setSelectedPath(null);
   }, []);
@@ -465,6 +473,7 @@ function ArtifactReview({
     getSnapshot: webmcpSnapshot,
     openArtifact: (artifactId, versionId) => {
       setDetailError(null);
+      if (versionId !== null) setLive(false);
       setSelectedArtifactId(artifactId);
       setSelectedVersionId(versionId);
       setSelectedPath(null);
@@ -545,6 +554,48 @@ function ArtifactReview({
     session.capabilities.linkedArtifacts && details?.sourceBinding !== undefined,
   );
 
+  const [liveAnnouncement, setLiveAnnouncement] = useState("");
+  const replaceCatalogArtifact = useRef(catalog.replaceArtifact);
+  replaceCatalogArtifact.current = catalog.replaceArtifact;
+  const keepLiveDetails = useCallback((latestDetails: ArtifactDetails): void => {
+    if (activeArtifact.current !== latestDetails.artifact.id) return;
+    // Keep the version on screen while a newer current one is held back.
+    setDetails((previous) => {
+      if (previous !== null && previous.current.version.id !== latestDetails.current.version.id) {
+        setSelectedVersion((loaded) => loaded?.version.id === previous.current.version.id
+          ? loaded
+          : previous.current);
+      }
+      return latestDetails;
+    });
+    replaceCatalogArtifact.current(latestDetails.artifact);
+  }, []);
+  const switchToCurrent = useCallback((latestDetails: ArtifactDetails): void => {
+    if (activeArtifact.current !== latestDetails.artifact.id) return;
+    const next = latestDetails.current;
+    setDetails(latestDetails);
+    setSelectedVersionId(next.version.id);
+    setSelectedPath((path) => path !== null && next.manifest.entries.some((entry) => entry.path === path)
+      ? path
+      : null);
+    setLiveAnnouncement(`Now showing version ${next.version.number}.`);
+    replaceCatalogArtifact.current(latestDetails.artifact);
+    void api.versions(latestDetails.artifact.projectId, latestDetails.artifact.id).then((history) => {
+      if (activeArtifact.current === latestDetails.artifact.id) setVersions(history);
+      return undefined;
+    }, () => undefined);
+  }, []);
+  const liveVersion = useLiveVersion({
+    artifactId: selectedArtifactId,
+    details,
+    draftOpen: editor.active !== null,
+    live,
+    onDetails: keepLiveDetails,
+    onSwitch: switchToCurrent,
+    projectId,
+    selectedVersionId,
+  });
+
   useEffect(() => {
     if (
       details === null
@@ -586,6 +637,7 @@ function ArtifactReview({
   useEffect(() => {
     const href = reviewHref({
       artifactId: selectedArtifactId,
+      live,
       mode: modeOverride,
       path: selectedPath,
       projectId,
@@ -603,7 +655,7 @@ function ArtifactReview({
       principalId: session.principal.id,
     });
   }, [
-    activePath, focusMode, modeOverride, projectId, selectedArtifactId, selectedPath, selectedVersion,
+    activePath, focusMode, live, modeOverride, projectId, selectedArtifactId, selectedPath, selectedVersion,
     selectedVersionId, session.principal.id,
   ]);
 
@@ -639,6 +691,7 @@ function ArtifactReview({
     setFocusCommentsOpen(event.state === "review-comments");
     setSelectedArtifactId(restored.artifactId);
     setModeOverride(restored.mode);
+    setLive(restored.live === true);
     setReviewModeRestoration((restoration) => restoration + 1);
     setSelectedVersionId(restored.versionId);
     setSelectedPath(restored.path);
@@ -735,6 +788,7 @@ function ArtifactReview({
     if (path === activePath) return;
     window.history.pushState(null, "", reviewHref({
       artifactId: selectedArtifactId,
+      live,
       mode: modeOverride,
       path,
       projectId,
@@ -874,9 +928,26 @@ function ArtifactReview({
       view: null,
     }));
     setDetailError(null);
+    setLive(false);
     setSelectedVersionId(versionId);
     setSelectedPath(path);
     if (window.matchMedia("(max-width: 1180px)").matches) setInspectorOpen(false);
+  };
+  const returnToLive = (): void => {
+    if (details === null) return;
+    window.history.pushState(null, "", reviewHref({
+      artifactId: selectedArtifactId,
+      live: true,
+      mode: modeOverride,
+      path: null,
+      projectId,
+      versionId: null,
+      view: focusMode ? "focus" : null,
+    }));
+    setDetailError(null);
+    setLive(true);
+    setSelectedVersionId(details.current.version.id);
+    setSelectedPath(null);
   };
   const captureLinkedArtifact = async (): Promise<void> => {
     if (details === null) return;
@@ -946,6 +1017,7 @@ function ArtifactReview({
   const enterFocusMode = useCallback((): void => {
     window.history.pushState(null, "", reviewHref({
       artifactId: selectedArtifactId,
+      live,
       mode: modeOverride,
       path: selectedPath,
       projectId,
@@ -955,11 +1027,12 @@ function ArtifactReview({
     setFocusCommentsOpen(false);
     setFocusControlsCollapsed(false);
     setFocusMode(true);
-  }, [modeOverride, projectId, selectedArtifactId, selectedPath, selectedVersionId]);
+  }, [live, modeOverride, projectId, selectedArtifactId, selectedPath, selectedVersionId]);
   const exitFocusMode = useCallback((): void => {
     if (phoneScreen.matches) setCatalogOpen(false);
     window.history.pushState(null, "", reviewHref({
       artifactId: selectedArtifactId,
+      live,
       mode: modeOverride,
       path: selectedPath,
       projectId,
@@ -969,7 +1042,7 @@ function ArtifactReview({
     setFocusCommentsOpen(false);
     setFocusControlsCollapsed(false);
     setFocusMode(false);
-  }, [modeOverride, projectId, selectedArtifactId, selectedPath, selectedVersionId, setCatalogOpen]);
+  }, [live, modeOverride, projectId, selectedArtifactId, selectedPath, selectedVersionId, setCatalogOpen]);
   const viewFiles = (): void => {
     if (focusMode) exitFocusMode();
     if (phoneScreen.matches) setCatalogOpen(false);
@@ -1137,6 +1210,7 @@ function ArtifactReview({
       ) : (
         <a className="as-skip-link" href="#review-preview">Skip to artifact preview</a>
       )}
+      <span aria-live="polite" className="as-visually-hidden" role="status">{liveAnnouncement}</span>
 
       <Dialog.Root onOpenChange={setHomeOpen} open={homeOpen}>
         <Dialog.Portal>
@@ -1366,6 +1440,21 @@ function ArtifactReview({
                   inert={focusControlsCollapsed}
                   role="toolbar"
                 >
+                  {liveVersion.pendingNumber !== null ? (
+                    <button
+                      className="as-live-chip"
+                      data-state="ready"
+                      onClick={liveVersion.apply}
+                      title="A newer version is ready. Your draft stays saved on this version."
+                      type="button"
+                    >
+                      v{liveVersion.pendingNumber} ready <b>Update</b>
+                    </button>
+                  ) : live && selectedVersion !== null ? (
+                    <span className="as-live-chip" data-state={liveVersion.unavailable ? "stopped" : "live"}>
+                      {liveVersion.unavailable ? "No longer available" : `Live · v${selectedVersion.version.number}`}
+                    </span>
+                  ) : null}
                   {pageMode}
                   {canToggleMode ? (
                     <button
@@ -1565,6 +1654,7 @@ function ArtifactReview({
                   <button
                     aria-label={`View history for v${selectedVersion.version.number}, ${selectedVersionId === details.artifact.currentVersionId ? "current" : "past version"}`}
                     className="as-version-switch"
+                    data-live={live && selectedVersionId === details.artifact.currentVersionId}
                     data-past={selectedVersionId !== details.artifact.currentVersionId}
                     onClick={() => {
                       if (phoneScreen.matches) setCatalogOpen(false);
@@ -1575,9 +1665,20 @@ function ArtifactReview({
                     type="button"
                   >
                     v{selectedVersion.version.number}
+                    {live && selectedVersionId === details.artifact.currentVersionId ? <span>· Live</span> : null}
                     {selectedVersionId === details.artifact.currentVersionId ? null : <span>Past</span>}
                     <HugeiconsIcon aria-hidden="true" icon={ArrowDown01Icon} size={14} strokeWidth={1.8} />
                   </button>
+                  {live || selectedVersionId === details.artifact.currentVersionId ? null : (
+                    <button className="as-live-return" onClick={returnToLive} type="button">
+                      Back to live
+                    </button>
+                  )}
+                  {liveVersion.pendingNumber === null ? null : (
+                    <button className="as-live-chip" data-state="ready" onClick={liveVersion.apply} type="button">
+                      v{liveVersion.pendingNumber} ready <b>Update</b>
+                    </button>
+                  )}
                   <span className="as-preview-access">
                     <HugeiconsIcon
                       aria-hidden="true"
@@ -1669,6 +1770,7 @@ function ArtifactReview({
                 artifactId={selectedArtifactId}
                 artifactName={details?.artifact.name ?? selectedItem?.artifact.name ?? "Artifact"}
                 isLight={theme === "dawn"}
+                live={live}
                 onOpenRawArtifact={() => void openRawArtifact()}
                 markdownSourceView={markdownSourceView}
                 onMarkdownSourceViewChange={setMarkdownSourceView}

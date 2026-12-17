@@ -12,6 +12,7 @@ import {
   type ReviewAnnotation,
   type ReviewLink,
 } from "@/review-frame/protocol";
+import type { ScrollPosition } from "@/review-frame/scroll-keeper";
 
 /*
  * The pieces every Review document surface shares: the isolated review frame
@@ -83,15 +84,24 @@ export async function versionLeaseBase(
 export function ReviewDocumentFrame({
   bindings,
   linkRelay = false,
+  onDocumentReady,
   onOpenLink,
+  onScroll,
   previewDocument,
+  restoreScroll = null,
   suspended = false,
   title,
 }: {
   readonly bindings: ReviewFrameBindings;
   readonly linkRelay?: boolean;
+  /** The artifact page finished loading and, when asked, restored its place. */
+  readonly onDocumentReady?: (() => void) | undefined;
   readonly onOpenLink?: (link: ReviewLink) => void;
+  /** Where the reader is in the artifact page. */
+  readonly onScroll?: ((position: ScrollPosition) => void) | undefined;
   readonly previewDocument: PreviewDocument | null;
+  /** Where to place the reader once the page loads. */
+  readonly restoreScroll?: ScrollPosition | null;
   readonly suspended?: boolean;
   readonly title: string;
 }) {
@@ -144,6 +154,14 @@ export function ReviewDocumentFrame({
         if (linkRelay && !suspended) onOpenLink?.(message.link);
         return;
       }
+      if (message.type === "as-review-scroll") {
+        onScroll?.(message.position);
+        return;
+      }
+      if (message.type === "as-review-document-ready") {
+        onDocumentReady?.();
+        return;
+      }
       if (readOnly || suspended || entryPath === null || !initialisedRef.current) return;
       if (message.type === "as-review-annotate-mode-request") {
         onAnnotateModeChange(message.active);
@@ -165,7 +183,9 @@ export function ReviewDocumentFrame({
     entryPath,
     linkRelay,
     onAnnotateModeChange,
+    onDocumentReady,
     onOpenLink,
+    onScroll,
     onSelectAnnotation,
     onSelectionChange,
     onUnanchoredChange,
@@ -186,6 +206,7 @@ export function ReviewDocumentFrame({
       isLight,
       linkRelay,
       readOnly,
+      restoreScroll,
       themeTokens: reviewThemeTokens(),
       type: "as-review-init",
       v: reviewProtocolVersion,
@@ -193,7 +214,7 @@ export function ReviewDocumentFrame({
     if (selectedThreadId !== null) {
       postToFrame({threadId: selectedThreadId, type: "as-review-focus", v: reviewProtocolVersion});
     }
-  }, [active, annotations, frameReady, isLight, linkRelay, postToFrame, previewDocument, readOnly, selectedThreadId]);
+  }, [active, annotations, frameReady, isLight, linkRelay, postToFrame, previewDocument, readOnly, restoreScroll, selectedThreadId]);
 
   useEffect(() => {
     if (!initialisedRef.current) return;

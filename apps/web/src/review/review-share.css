@@ -339,3 +339,16 @@
     min-width: 2.75rem;
   }
 }
+
+.as-share-audience-row {
+  align-items: center;
+  display: flex;
+  gap: 0.5rem;
+  justify-content: space-between;
+}
+
+.as-share-audience-row .as-share-audience {
+  align-items: center;
+  color: var(--as-subtle);
+  font-size: 0.8125rem;
+}

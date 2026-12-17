@@ -30,7 +30,7 @@ interface ReviewShareControlProps {
   readonly triggerClassName: string;
 }
 
-/** Both headers offer the same pinned Review, latest release and raw entry URLs. */
+/** Both headers offer the same stable link, exact-version Review link and raw entry URL. */
 export function ReviewShareControl({
   canManageAccess, details, initialMode, onArtifactChanged, onRefresh, principal, selectedPath,
   selectedVersion, supportsMode, triggerClassName,
@@ -131,11 +131,8 @@ export function ReviewShareControl({
               {overview ? (
                 <div className="as-share-overview">
                   <section className="as-share-review">
-                    <h3>Review version {selectedVersion.version.number}</h3>
-                    <p className="as-share-path">{path ?? selectedVersion.manifest.entryPath}</p>
-                    <p>{restricted
-                      ? "Only the owner and installation administrators can open this discussion."
-                      : "Opens the discussion for people with server access."}</p>
+                    <h3>Link</h3>
+                    <p>Always opens the newest version, now v{release.version.number}. Open tabs update by themselves.</p>
                     {supportsMode ? (
                       <label className="as-share-mode">
                         Open in
@@ -152,38 +149,37 @@ export function ReviewShareControl({
                         </select>
                       </label>
                     ) : null}
-                    <CopyField action="Copy Review link" label="Review link" primary value={reviewLink} />
-                  </section>
-                  <section className="as-share-files">
-                    <header>
-                      <h3>Without comments</h3>
+                    <CopyField action="Copy link" label="Link" primary value={liveLink(details.links.artifact, mode)} />
+                    <div className="as-share-audience-row">
+                      <p className="as-share-audience">
+                        <HugeiconsIcon aria-hidden="true" icon={isPublic ? Globe02Icon : SecurityLockIcon} size={15} />
+                        {isPublic
+                          ? "Anyone with the link"
+                          : restricted
+                            ? "Only the owner and installation administrators"
+                            : "Signed-in members only"}
+                      </p>
                       {canManageAccess ? (
                         <button className="as-button" onClick={() => openScreen("access")} ref={manage} type="button">
                           Manage access
                         </button>
                       ) : null}
-                    </header>
-                    <p className="as-share-audience">
-                      <HugeiconsIcon aria-hidden="true" icon={isPublic ? Globe02Icon : SecurityLockIcon} size={15} />
-                      {isPublic
-                        ? "Anyone with the link can open the current release on this server."
-                        : restricted
-                          ? "Restricted files. Only the owner and installation administrators have access."
-                          : "Signed-in members can open these files from Review."}
-                    </p>
+                    </div>
                     {notice === null ? null : (
                       <p className="as-share-message" data-tone="notice" role="status">{notice}</p>
                     )}
+                  </section>
+                  <section className="as-share-files">
                     <div>
-                      <h4>Latest release</h4>
-                      <p>Follows the current release, now v{release.version.number} · {release.manifest.entryPath}</p>
-                      {isPublic ? null : <p>This link works only while the release is public.</p>}
-                      <CopyField label="latest link" value={details.links.artifact} />
+                      <h4>This version (v{selectedVersion.version.number})</h4>
+                      <p className="as-share-path">{path ?? selectedVersion.manifest.entryPath}</p>
+                      <p>Keeps opening this version and its discussion after newer versions.</p>
+                      <CopyField label="Review link" value={reviewLink} />
                     </div>
                     <div>
                       <h4>Raw version {selectedVersion.version.number}</h4>
                       <p>
-                        {isCurrent && isPublic ? "Public while current" : restricted ? "Restricted" : "Private"} · {selectedVersion.manifest.entryPath}
+                        {isCurrent && isPublic ? "Public while current" : restricted ? "Restricted" : "Private"} · {selectedVersion.manifest.entryPath} · without comments
                       </p>
                       {isPublic && isCurrent ? null : <p>Open raw from Review first to authorize this browser.</p>}
                       <CopyField label="raw link" value={selectedVersion.links.version} />
@@ -228,6 +224,14 @@ export function ReviewShareControl({
       )}
     </Popover.Root>
   );
+}
+
+/** The stable artifact link, carrying a chosen Review mode when there is one. */
+function liveLink(artifactLink: string, mode: ReviewMode | null): string {
+  const url = new URL(artifactLink);
+  if (mode === null) url.searchParams.delete("mode");
+  else url.searchParams.set("mode", mode);
+  return url.toString();
 }
 
 function exactReviewLink(

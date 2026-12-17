@@ -8,11 +8,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 
 import { withBaseHref } from "./base-href.ts";
+import { withScrollKeeper } from "./scroll-keeper.ts";
 import {
   hostMessageSchema,
   reviewAnchorFrom,
   reviewLinkSchema,
   reviewProtocolVersion,
+  scrollPositionSchema,
   type FrameMessage,
   type ReviewAnnotation,
   type ReviewInit,
@@ -35,6 +37,12 @@ const documentLinkSchema = z.object({
   target: z.string(),
   type: z.literal("as-markdown-link"),
 }).strict();
+
+/** The two reports the scroll keeper sends from inside the artifact sandbox. */
+const sandboxReportSchema = z.discriminatedUnion("type", [
+  z.object({type: z.literal("as-document-ready")}).strict(),
+  scrollPositionSchema.extend({type: z.literal("as-scroll")}).strict(),
+]);
 
 /** Project one host thread into the record the viewer paints and numbers. */
 function toAnnotation(review: ReviewAnnotation): Annotation {
@@ -62,7 +70,9 @@ function sessionFrom(init: ReviewInit): ReviewSession {
     annotateModeActive: init.annotateModeActive ?? true,
     annotations: init.annotations.map(toAnnotation),
     entryPath: init.entryPath,
-    html: withBaseHref(init.html, init.baseHref),
+    html: init.linkRelay === true
+      ? withBaseHref(init.html, init.baseHref)
+      : withScrollKeeper(withBaseHref(init.html, init.baseHref), init.restoreScroll ?? null),
     linkRelay: init.linkRelay ?? false,
     readOnly: init.readOnly,
     supportsAnnotateMode: init.annotateModeActive !== undefined,
@@ -181,6 +191,27 @@ export function ReviewFrame(): React.ReactNode {
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, [linkRelay, send]);
+
+  // The artifact sandbox reports where the reader is and when its document has
+  // loaded. Only the viewer's own opaque frame may speak, and only these shapes.
+  useEffect(() => {
+    const onMessage = (event: MessageEvent<unknown>): void => {
+      if (event.origin !== "null") return;
+      const fromViewer = Array.from(document.querySelectorAll("iframe"))
+        .some((frame) => frame.contentWindow === event.source);
+      if (!fromViewer) return;
+      const parsed = sandboxReportSchema.safeParse(event.data);
+      if (!parsed.success) return;
+      if (parsed.data.type === "as-document-ready") {
+        send({type: "as-review-document-ready", v: reviewProtocolVersion});
+        return;
+      }
+      const {anchor, offset, ratio} = parsed.data;
+      send({position: {anchor, offset, ratio}, type: "as-review-scroll", v: reviewProtocolVersion});
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [send]);
 
   // The viewer paints marks for its initial prop set when the bridge reports
   // ready. Reconcile subsequent changes by id, including resolved threads.

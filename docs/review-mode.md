@@ -18,15 +18,29 @@ Open **Keyboard shortcuts** in the catalog footer to see the available keys or t
 
 ## Share a review
 
-Open **Share** and check the version and file under **Review version**. For an interactive example, choose **Interact** under **Open in**. Select **Copy Review link** to include that choice in the link. It has no effect on the saved default.
+Open **Share** and select **Copy link**. Choose **Interact** or **Annotate** under **Open in** to add that choice to the link. It has no effect on the saved default.
 
 | Destination | What the recipient opens |
 | --- | --- |
-| Review version | The selected version, file and discussion, subject to the recipient's access. |
-| Latest release | The current release without Review. This address follows later releases and works while the release is public. |
+| Link | The artifact link, `/artifacts/<artifact-id>`. It always opens the newest version. See [The live link](#the-live-link). |
+| This version | The selected version, file and discussion, even after newer versions, subject to the recipient's access. |
 | Raw version | The selected version's entry file without Review. For a private version, first open the raw artifact from Review to authorize the browser. |
 
-**Manage access** changes who can open the artifact. Even while viewing an older version, the public link serves the current release. Check its version before saving. If the version or the audience changed, review the refreshed details and choose again.
+**Make public** (or **Manage access**) changes who can open the artifact. Even while viewing an older version, the public link serves the current release. Check its version before saving. If the version or the audience changed, review the refreshed details and choose again.
+
+## The live link
+
+`/artifacts/<artifact-id>` is the one link to give people. It is private unless the artifact is public:
+
+| Visitor | Private or restricted artifact | Public artifact |
+| --- | --- | --- |
+| Signed in, may read it | Full-screen Review of the current version | Full-screen Review of the current version |
+| Not signed in | Sign in, then full-screen Review | A viewer showing the current version, without comments |
+| Signed in, may not read it | Not found, as for an unknown id | A viewer showing the current version |
+
+A browser on the link stays on the newest version. Review asks every 7 seconds while the tab is visible and nothing while it is hidden. A new version replaces the page in place, at the same section, and the version chip changes. While a comment draft is open the switch waits and shows **vN ready · Update**. Opening an older version from History leaves live mode; **Back to live** returns. In Review the address reads `version=latest`, so a refresh stays live.
+
+The public viewer polls `GET /artifacts/<artifact-id>/current`, which answers only for public artifacts. It starts each new version at the top of the page. Scripts and agents that fetch the link without asking for a page still get a redirect to the raw current version of a public artifact.
 
 ## Choose a default when publishing
 

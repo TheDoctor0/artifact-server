@@ -72,6 +72,8 @@ function parsePathSegment(segment: string | undefined): string | null {
 
 interface ReviewLocation {
   readonly artifactId: string | null;
+  /** Follow the artifact's current version instead of one saved version. */
+  readonly live?: boolean;
   readonly mode: ReviewMode | null;
   readonly path: string | null;
   readonly projectId: string | null;
@@ -79,15 +81,29 @@ interface ReviewLocation {
   readonly view: "focus" | null;
 }
 
+/** The `version` value of a Review link that follows the current version. */
+export const liveVersion = "latest";
+
+/** The artifact link path a signed-out visitor is shown Review at. */
+const artifactLinkPathPattern = /^\/artifacts\/(art_[0-9a-f-]{36})$/iu;
+
+/** The artifact id when the document is the stable artifact link, else null. */
+export function artifactLinkId(pathname = window.location.pathname): string | null {
+  return artifactLinkPathPattern.exec(pathname)?.[1] ?? null;
+}
+
 export function readReviewLocation(query = window.location.search): ReviewLocation {
   const search = new URLSearchParams(query);
   const mode = search.get("mode");
+  const version = search.get("version");
+  const live = version === liveVersion;
   return {
     artifactId: search.get("artifact"),
+    live,
     mode: mode === "annotate" || mode === "interact" ? mode : null,
     path: search.get("path"),
     projectId: search.get("project"),
-    versionId: search.get("version"),
+    versionId: live ? null : version,
     view: search.get("view") === "focus" ? "focus" : null,
   };
 }
@@ -99,7 +115,8 @@ export function reviewHref(location: ReviewLocation): string {
   }
   if (location.artifactId !== null) search.set("artifact", location.artifactId);
   if (location.mode !== null) search.set("mode", location.mode);
-  if (location.versionId !== null) search.set("version", location.versionId);
+  if (location.live === true) search.set("version", liveVersion);
+  else if (location.versionId !== null) search.set("version", location.versionId);
   if (location.path !== null) search.set("path", location.path);
   if (location.view !== null) search.set("view", location.view);
   return search.size === 0 ? "/review" : `/review?${search}`;

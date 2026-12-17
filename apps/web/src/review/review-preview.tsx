@@ -5,6 +5,8 @@ import {
   type ArtifactVersion,
 } from "@/api/client";
 
+import type { ScrollPosition } from "@/review-frame/scroll-keeper";
+
 import {
   PreviewState,
   ReviewDocumentFrame,
@@ -25,6 +27,7 @@ export function ReviewPreview({
   artifactId,
   artifactName,
   isLight,
+  live = false,
   markdownSourceView,
   onAnnotateModeChange,
   onMarkdownSourceViewChange,
@@ -44,6 +47,8 @@ export function ReviewPreview({
 }: ReviewFrameBindings & {
   readonly artifactId: string;
   readonly artifactName: string;
+  /** Following the current version: swap documents in place instead of remounting. */
+  readonly live?: boolean;
   readonly markdownSourceView: boolean;
   readonly onMarkdownSourceViewChange: (sourceView: boolean) => void;
   readonly onOpenRawArtifact: () => void;
@@ -89,6 +94,7 @@ export function ReviewPreview({
   }
   const mediaType = mediaTypeEssence(entry.mediaType);
   const identity = `${version.version.id}:${entry.path}`;
+  const htmlIdentity = live ? `live:${artifactId}:${entry.path}` : identity;
   const bindings: ReviewFrameBindings = {
     annotateModeActive,
     annotations,
@@ -108,7 +114,7 @@ export function ReviewPreview({
         artifactId={artifactId}
         bindings={bindings}
         entry={entry}
-        key={identity}
+        key={htmlIdentity}
         projectId={projectId}
         version={version}
       />
@@ -165,6 +171,17 @@ export function ReviewPreview({
   );
 }
 
+interface LoadedDocument {
+  readonly document: PreviewDocument;
+  readonly title: string;
+  readonly versionId: string;
+}
+
+/** Show a frame that never reported its page as loaded after this long anyway. */
+const documentReadyFallbackMilliseconds = 4_000;
+/** Keep the outgoing frame under the incoming one while it fades in. */
+const swapFadeMilliseconds = 160;
+
 function HtmlPreview({
   actions,
   artifactId,
@@ -180,46 +197,74 @@ function HtmlPreview({
   readonly projectId: string;
   readonly version: ArtifactVersion;
 }) {
-  const [previewDocument, setPreviewDocument] = useState<PreviewDocument | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [frames, setFrames] = useState<readonly LoadedDocument[]>([]);
+  const [shownId, setShownId] = useState<string | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const scrollRef = useRef<ScrollPosition | null>(null);
+  const versionId = version.version.id;
+  const versionTitle = `${version.version.artifactId} version ${version.version.number}`;
 
   useEffect(() => {
     let current = true;
     void (async () => {
       try {
         const [html, resolvedBase] = await Promise.all([
-          api.versionFile(
-            projectId,
-            artifactId,
-            version.version.id,
-            entry.path,
-          ),
-          versionLeaseBase(projectId, artifactId, version.version.id),
+          api.versionFile(projectId, artifactId, versionId, entry.path),
+          versionLeaseBase(projectId, artifactId, versionId),
         ]);
-        if (current) {
-          setPreviewDocument({
+        if (!current) return;
+        setError(null);
+        const loaded: LoadedDocument = {
+          document: {
             baseHref: documentBaseUrl(resolvedBase, entry.path),
             entryPath: entry.path,
             html,
-          });
-        }
+          },
+          title: versionTitle,
+          versionId,
+        };
+        setFrames((previous) => [
+          ...previous.filter((frame) => frame.versionId !== versionId),
+          loaded,
+        ]);
       } catch (cause) {
-        if (!current) return;
-        setError(
-          cause instanceof Error ? cause : new Error("Artifact preview failed."),
-        );
-      } finally {
-        if (current) setLoading(false);
+        if (current) {
+          setError(cause instanceof Error ? cause : new Error("Artifact preview failed."));
+        }
       }
     })();
     return () => {
       current = false;
     };
-  }, [artifactId, attempt, entry.path, projectId, version.version.id]);
+  }, [artifactId, attempt, entry.path, projectId, versionId, versionTitle]);
 
-  if (loading) {
+  const incoming = frames.find((frame) => frame.versionId === versionId) ?? null;
+  const shown = frames.find((frame) => frame.versionId === shownId) ?? null;
+
+  const reveal = (revealedId: string): void => {
+    setShownId(revealedId);
+    window.setTimeout(() => {
+      setFrames((previous) => previous.filter((frame) => frame.versionId === revealedId));
+    }, swapFadeMilliseconds);
+  };
+  const revealRef = useRef(reveal);
+  revealRef.current = reveal;
+
+  useEffect(() => {
+    if (incoming === null || incoming.versionId === shownId) return undefined;
+    if (shownId === null) {
+      revealRef.current(incoming.versionId);
+      return undefined;
+    }
+    const fallback = window.setTimeout(
+      () => revealRef.current(incoming.versionId),
+      documentReadyFallbackMilliseconds,
+    );
+    return () => window.clearTimeout(fallback);
+  }, [incoming, shownId]);
+
+  if (shown === null && error === null) {
     return (
       <PreviewState
         description={`Reading ${entry.path} from the selected version.`}
@@ -227,14 +272,13 @@ function HtmlPreview({
       />
     );
   }
-  if (error !== null || previewDocument === null) {
+  if (shown === null) {
     return (
       <TerminalPreviewState
         actions={actions}
         description={error?.message ?? "The HTML document could not be loaded."}
         onRetry={canRetryPreview(error) ? () => {
           setError(null);
-          setLoading(true);
           setAttempt((value) => value + 1);
         } : undefined}
         mediaType={entry.mediaType}
@@ -245,11 +289,30 @@ function HtmlPreview({
     );
   }
   return (
-    <ReviewDocumentFrame
-      bindings={bindings}
-      previewDocument={previewDocument}
-      title={`${version.version.artifactId} version ${version.version.number}`}
-    />
+    <div className="as-live-swap">
+      {frames.map((frame) => {
+        const visible = frame.versionId === shown.versionId;
+        const waiting = frame.versionId === versionId && !visible;
+        return (
+          <div
+            aria-hidden={!visible}
+            className="as-live-swap__layer"
+            data-state={visible ? "shown" : waiting ? "incoming" : "outgoing"}
+            inert={!visible}
+            key={frame.versionId}
+          >
+            <ReviewDocumentFrame
+              bindings={bindings}
+              onDocumentReady={waiting ? () => revealRef.current(frame.versionId) : undefined}
+              onScroll={visible ? (position) => { scrollRef.current = position; } : undefined}
+              previewDocument={frame.document}
+              restoreScroll={waiting ? scrollRef.current : null}
+              title={frame.title}
+            />
+          </div>
+        );
+      })}
+    </div>
   );
 }
 

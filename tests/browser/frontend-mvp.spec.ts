@@ -1129,16 +1129,15 @@ test.describe("Artifact Server frontend MVP", () => {
       await headerShare.click();
       const share = fixture.page.locator(".as-share-popover[data-open]");
       await expect(share.getByRole("heading", {name: "Share fixture"})).toBeVisible();
-      await expect(share.getByRole("heading", {name: "Review version 1"})).toBeVisible();
+      await expect(share.getByRole("heading", {name: "This version (v1)"})).toBeVisible();
       await expect(share.getByRole("textbox", {name: "Review link"})).toHaveValue(exactReviewLink.toString());
-      await expect(share.getByRole("textbox", {name: "latest link"})).toHaveValue(published.body.links.artifact);
+      await expect(share.getByRole("textbox", {name: "Link", exact: true})).toHaveValue(published.body.links.artifact);
       await expect(share.getByText(
-        "Opens the discussion for people with server access.",
+        "Keeps opening this version and its discussion after newer versions.",
         {exact: true},
       )).toBeVisible();
       await expect(share.getByRole("textbox", {name: "raw link"})).toHaveValue(published.body.links.version);
-      await expect(share.getByText("Follows the current release, now v2 · index.html", {exact: true}))
-        .toBeVisible();
+      await expect(share.getByText(/Always opens the newest version, now v2\./u)).toBeVisible();
       const shareAccessibility = await new AxeBuilder({page: fixture.page})
         .exclude(".as-artifact-frame")
         // Base UI gives its invisible Safari focus guards a button role only
@@ -1149,11 +1148,11 @@ test.describe("Artifact Server frontend MVP", () => {
       expect(shareAccessibility.violations).toEqual([]);
       if (canInspectClipboard) {
         await share.getByRole("button", {name: "Copy Review link"}).click();
-        await expect(share.getByRole("button", {name: "Copied"})).toBeVisible();
         expect(await fixture.page.evaluate(() => navigator.clipboard.readText())).toBe(
           exactReviewLink.toString(),
         );
-        await share.getByRole("button", {name: "Copy latest link"}).click();
+        await share.getByRole("button", {name: "Copy link"}).click();
+        await expect(share.getByRole("button", {name: "Copied"})).toBeVisible();
         expect(await fixture.page.evaluate(() => navigator.clipboard.readText())).toBe(
           published.body.links.artifact,
         );
@@ -1200,7 +1199,8 @@ test.describe("Artifact Server frontend MVP", () => {
       await share.getByRole("radio", {name: /Public link/u}).check();
       await share.getByRole("button", {name: "Save access for v2"}).click();
       await expect(share.getByText(
-        /Anyone with the link can open the current release/u,
+        "Anyone with the link",
+        {exact: true},
       )).toBeVisible();
       const accessRow = fixture.page.locator(".as-inspector-row").filter({hasText: "access"});
       await expect(accessRow.getByText("public", {exact: true})).toBeVisible();

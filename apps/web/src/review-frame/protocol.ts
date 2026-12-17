@@ -63,6 +63,13 @@ const themeTokensSchema = z.record(
 
 const targetKeySchema = z.string().min(1).max(64);
 
+/** A reader's place in a document, reported by the sandbox and restored in the next version. */
+export const scrollPositionSchema = z.object({
+  anchor: z.string().min(1).max(256).nullable(),
+  offset: z.number().finite().min(-1_000_000).max(1_000_000),
+  ratio: z.number().min(0).max(1),
+}).strict();
+
 /** A page can suggest targets. The trusted shell alone supplies the file,
  * version, author and body and decides when to submit a comment. */
 const selectionSchema = z.object({
@@ -101,6 +108,8 @@ export const hostMessageSchema = z.discriminatedUnion("type", [
     /** A generated Markdown document whose link clicks the frame relays. */
     linkRelay: z.boolean().optional(),
     readOnly: z.boolean(),
+    /** Where the reader was in the previous version of this document. */
+    restoreScroll: scrollPositionSchema.nullable().optional(),
     themeTokens: themeTokensSchema,
     type: z.literal("as-review-init"),
     v: versionSchema,
@@ -190,6 +199,15 @@ export const frameMessageSchema = z.discriminatedUnion("type", [
   z.object({
     link: reviewLinkSchema,
     type: z.literal("as-review-open-link"),
+    v: versionSchema,
+  }),
+  z.object({
+    position: scrollPositionSchema,
+    type: z.literal("as-review-scroll"),
+    v: versionSchema,
+  }),
+  z.object({
+    type: z.literal("as-review-document-ready"),
     v: versionSchema,
   }),
 ]);
