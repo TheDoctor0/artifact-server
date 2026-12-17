@@ -68,6 +68,16 @@ describe("the stable artifact link follows the current version", () => {
     });
   });
 
+  test("a link without comments opens live Review read-only", async () => {
+    const response = await fetch(link(privateArtifact.artifact.id, "?comments=off"), {
+      headers: {...documentRequest, Cookie: memberCookie},
+      redirect: "manual",
+    });
+    const location = new URL(response.headers.get("location") ?? "", server.baseUrl);
+    expect(location.searchParams.get("comments")).toBe("off");
+    expect(location.searchParams.get("version")).toBe("latest");
+  });
+
   test("a signed-out visitor gets the sign-in shell for private and unknown ids alike", async () => {
     const privateResponse = await fetch(link(privateArtifact.artifact.id), {
       headers: documentRequest,

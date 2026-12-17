@@ -1129,15 +1129,23 @@ test.describe("Artifact Server frontend MVP", () => {
       await headerShare.click();
       const share = fixture.page.locator(".as-share-popover[data-open]");
       await expect(share.getByRole("heading", {name: "Share fixture"})).toBeVisible();
+      await expect(share.getByRole("textbox", {name: "Link", exact: true})).toHaveValue(published.body.links.artifact);
+      await expect(share.getByText(/Always opens the newest version, now v2\./u)).toBeVisible();
+      if (canInspectClipboard) {
+        await share.getByRole("button", {name: "Copy private link"}).click();
+        await expect(share.getByRole("button", {name: "Copied"})).toBeVisible();
+        expect(await fixture.page.evaluate(() => navigator.clipboard.readText())).toBe(
+          published.body.links.artifact,
+        );
+      }
+      await share.getByRole("button", {name: "Other links"}).click();
       await expect(share.getByRole("heading", {name: "This version (v1)"})).toBeVisible();
       await expect(share.getByRole("textbox", {name: "Review link"})).toHaveValue(exactReviewLink.toString());
-      await expect(share.getByRole("textbox", {name: "Link", exact: true})).toHaveValue(published.body.links.artifact);
       await expect(share.getByText(
         "Keeps opening this version and its discussion after newer versions.",
         {exact: true},
       )).toBeVisible();
       await expect(share.getByRole("textbox", {name: "raw link"})).toHaveValue(published.body.links.version);
-      await expect(share.getByText(/Always opens the newest version, now v2\./u)).toBeVisible();
       const shareAccessibility = await new AxeBuilder({page: fixture.page})
         .exclude(".as-artifact-frame")
         // Base UI gives its invisible Safari focus guards a button role only
@@ -1151,16 +1159,12 @@ test.describe("Artifact Server frontend MVP", () => {
         expect(await fixture.page.evaluate(() => navigator.clipboard.readText())).toBe(
           exactReviewLink.toString(),
         );
-        await share.getByRole("button", {name: "Copy link"}).click();
-        await expect(share.getByRole("button", {name: "Copied"})).toBeVisible();
-        expect(await fixture.page.evaluate(() => navigator.clipboard.readText())).toBe(
-          published.body.links.artifact,
-        );
         await share.getByRole("button", {name: "Copy raw link"}).click();
         expect(await fixture.page.evaluate(() => navigator.clipboard.readText())).toBe(
           published.body.links.version,
         );
       }
+      await share.getByRole("button", {name: "Back to Share"}).click();
 
       await share.getByRole("button", {name: "Review with an agent"}).click();
       await expect(share.getByRole("img", {
@@ -1217,6 +1221,7 @@ test.describe("Artifact Server frontend MVP", () => {
       );
       await focusShare.click();
       await expect(share.getByRole("heading", {name: "Share fixture"})).toBeVisible();
+      await share.getByRole("button", {name: "Other links"}).click();
       await expect(share.getByRole("textbox", {name: "Review link"})).toHaveValue(exactReviewLink.toString());
       await expect(share.getByRole("textbox", {name: "raw link"})).toHaveValue(published.body.links.version);
       await expect(share.getByRole("textbox", {name: "raw link"})).not.toHaveValue(latest.body.links.version);

@@ -2678,6 +2678,7 @@ export function createHttpApp(
               readable.artifact.projectId,
               readable.artifact.id,
               context.req.query("mode"),
+              context.req.query("comments") === "off",
             ),
             302,
           ));
@@ -2811,6 +2812,7 @@ function liveReviewPath(
   projectId: string,
   artifactId: string,
   mode: string | undefined,
+  withoutComments: boolean,
 ): string {
   const search = new URLSearchParams({
     artifact: artifactId,
@@ -2819,6 +2821,7 @@ function liveReviewPath(
     view: "focus",
   });
   if (mode === "annotate" || mode === "interact") search.set("mode", mode);
+  if (withoutComments) search.set("comments", "off");
   return `/review?${search.toString()}`;
 }
 

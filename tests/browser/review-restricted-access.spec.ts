@@ -31,7 +31,7 @@ test("VIS-002-B VIS-002-F ADM-005-F: an older Public links confirmation cannot w
     await expect(share.getByRole("radio", {name: /Only me/u})).toHaveCount(0);
     await share.getByRole("radio", {name: /^Only the owner/u}).check();
     await share.getByRole("button", {name: "Save access for v1"}).tap();
-    await expect(share).toContainText("Only the owner and installation administrators");
+    await expect(share).toContainText("Only the owner and admins");
     await share.getByRole("button", {name: "Review with an agent"}).tap();
     await expect(share.getByRole("textbox", {name: "Review prompt"})).toHaveValue(/Service keys cannot read it/u);
     await expect(share).toBeInViewport();
@@ -81,7 +81,7 @@ test("VIS-002-B AUTH-004-F: the owner sees Only me and a stale Share cannot repl
     await page.getByRole("radio", {name: /Public link/u}).check();
     await later.getByRole("radio", {name: /Only me/u}).check();
     await later.getByRole("button", {name: "Save access for v1"}).click();
-    await expect(later.getByRole("dialog")).toContainText("Only the owner and installation administrators");
+    await expect(later.getByRole("dialog")).toContainText("Only the owner and admins");
     await page.getByRole("button", {name: "Save access for v1"}).click();
     await expect(page.getByRole("alert")).toContainText("choose access again");
     await expect(page.getByRole("radio", {name: /Only me/u})).toBeChecked();

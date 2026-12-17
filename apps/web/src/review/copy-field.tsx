@@ -6,6 +6,8 @@ interface CopyFieldProps {
   readonly label: string;
   readonly value: string;
   readonly action?: string;
+  /** Show only the button; the field appears when the clipboard is blocked. */
+  readonly compact?: boolean;
   readonly format?: "line" | "prompt" | "code";
   readonly primary?: boolean;
 }
@@ -15,7 +17,7 @@ export function CopyField(props: CopyFieldProps) {
   return <CopyValue key={props.value} {...props} />;
 }
 
-function CopyValue({label, value, action, format = "line", primary = false}: CopyFieldProps) {
+function CopyValue({label, value, action, compact = false, format = "line", primary = false}: CopyFieldProps) {
   const [state, setState] = useState<"ready" | "copying" | "copied" | "blocked">("ready");
   const id = useId();
   const container = useRef<HTMLDivElement>(null);
@@ -59,7 +61,7 @@ function CopyValue({label, value, action, format = "line", primary = false}: Cop
   const buttonClass = primary ? "as-button as-button--primary"
     : format === "code" ? "as-button as-button--secondary" : "as-icon-button";
   return (
-    <div className="as-copy" data-format={format} ref={container}>
+    <div className="as-copy" data-compact={compact} data-format={format} data-state={state} ref={container}>
       {format === "code" ? (
         <code>{value}</code>
       ) : format === "prompt" ? (

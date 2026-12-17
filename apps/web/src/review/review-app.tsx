@@ -20,7 +20,9 @@ import {
   Cursor01Icon,
   Edit02Icon,
   ExternalLinkIcon,
+  Clock01Icon,
   File01Icon,
+  Folder01Icon,
   FullScreenIcon,
   MoreHorizontalIcon,
   GithubIcon,
@@ -37,6 +39,7 @@ import {
   Settings02Icon,
   Sun03Icon,
   Tick02Icon,
+  ViewOffSlashIcon,
 } from "@hugeicons/core-free-icons";
 import {HugeiconsIcon} from "@hugeicons/react";
 import {Dialog} from "@base-ui/react/dialog";
@@ -331,6 +334,7 @@ function ArtifactReview({
   );
   const [modeOverride, setModeOverride] = useState(initialLocation.mode);
   const [live, setLive] = useState(initialLocation.live === true);
+  const commentsOff = initialLocation.noComments === true;
   const [reviewModeRestoration, setReviewModeRestoration] = useState(0);
   const [detailRecord, setDetails] = useState<ArtifactDetails | null>(null);
   const details = detailRecord?.artifact.id === selectedArtifactId
@@ -639,6 +643,7 @@ function ArtifactReview({
       artifactId: selectedArtifactId,
       live,
       mode: modeOverride,
+      noComments: commentsOff,
       path: selectedPath,
       projectId,
       versionId: selectedVersionId,
@@ -731,7 +736,7 @@ function ArtifactReview({
     }
   };
 
-  const canComment = selectedProject?.archivedAt === null
+  const canComment = !commentsOff && selectedProject?.archivedAt === null
     && (
       (
         session.principal.kind === "human"
@@ -790,6 +795,7 @@ function ArtifactReview({
       artifactId: selectedArtifactId,
       live,
       mode: modeOverride,
+      noComments: commentsOff,
       path,
       projectId,
       versionId: selectedVersionId,
@@ -863,7 +869,6 @@ function ArtifactReview({
     onRefresh: refreshRelease,
     selectedPath,
     selectedVersion,
-    supportsMode: previewKind === "html" || previewKind === "markdown",
   };
   const makeVersionCurrent = async (
     versionId: string,
@@ -922,6 +927,7 @@ function ArtifactReview({
     window.history.pushState(null, "", reviewHref({
       artifactId: selectedArtifactId,
       mode: modeOverride,
+      noComments: commentsOff,
       path,
       projectId,
       versionId,
@@ -939,6 +945,7 @@ function ArtifactReview({
       artifactId: selectedArtifactId,
       live: true,
       mode: modeOverride,
+      noComments: commentsOff,
       path: null,
       projectId,
       versionId: null,
@@ -1019,6 +1026,7 @@ function ArtifactReview({
       artifactId: selectedArtifactId,
       live,
       mode: modeOverride,
+      noComments: commentsOff,
       path: selectedPath,
       projectId,
       versionId: selectedVersionId,
@@ -1034,6 +1042,7 @@ function ArtifactReview({
       artifactId: selectedArtifactId,
       live,
       mode: modeOverride,
+      noComments: commentsOff,
       path: selectedPath,
       projectId,
       versionId: selectedVersionId,
@@ -1475,7 +1484,7 @@ function ArtifactReview({
                       <span>{htmlAnnotateModeActive ? "Annotate" : "Interact"}</span>
                     </button>
                   ) : null}
-                  <button
+                  {commentsOff ? null : <button
                     aria-controls="review-focus-comments"
                     aria-label={`Comments ${openCommentCount} open`}
                     aria-expanded={focusCommentsOpen}
@@ -1490,7 +1499,7 @@ function ArtifactReview({
                     <HugeiconsIcon aria-hidden="true" icon={Comment01Icon} strokeWidth={1.8} />
                     Comments
                     <span className="as-focus-controls__count">{openCommentCount > 99 ? "99+" : openCommentCount}</span>
-                  </button>
+                  </button>}
                   <ReviewShareControl
                     {...share}
                     key={`focus-share-${selectedVersionId}-${selectedPath}`}
@@ -1507,17 +1516,6 @@ function ArtifactReview({
                     <Popover.Portal>
                       <Popover.Positioner align="end" className="as-focus-options" side="top" sideOffset={10}>
                         <Popover.Popup aria-label="Viewer options" className="as-focus-options__menu">
-                          {canToggleMode && !annotationPaused ? (
-                            <button
-                              onClick={() => {
-                                changeHtmlAnnotateMode((active) => !active);
-                                setFocusOptionsOpen(false);
-                              }}
-                              type="button"
-                            >
-                              Switch to {htmlAnnotateModeActive ? "Interact" : "Annotate"}
-                            </button>
-                          ) : null}
                           <button
                             disabled={selectedVersion === null}
                             onClick={() => {
@@ -1526,6 +1524,7 @@ function ArtifactReview({
                             }}
                             type="button"
                           >
+                            <HugeiconsIcon aria-hidden="true" icon={Folder01Icon} strokeWidth={1.8} />
                             View files
                           </button>
                           <ReviewDownloadControl className="as-focus-options__download" download={download} />
@@ -1540,9 +1539,13 @@ function ArtifactReview({
                             }}
                             type="button"
                           >
+                            <HugeiconsIcon aria-hidden="true" icon={Clock01Icon} strokeWidth={1.8} />
                             Version history
                           </button>
-                          <button onClick={hideFocusControls} type="button">Hide viewer controls</button>
+                          <button onClick={hideFocusControls} type="button">
+                            <HugeiconsIcon aria-hidden="true" icon={ViewOffSlashIcon} strokeWidth={1.8} />
+                            Hide viewer controls
+                          </button>
                         </Popover.Popup>
                       </Popover.Positioner>
                     </Popover.Portal>
@@ -1765,8 +1768,8 @@ function ArtifactReview({
               />
             ) : (
               <ReviewPreview
-                annotateModeActive={htmlAnnotateModeActive}
-                annotations={comments.annotations}
+                annotateModeActive={htmlAnnotateModeActive && !commentsOff}
+                annotations={commentsOff ? [] : comments.annotations}
                 artifactId={selectedArtifactId}
                 artifactName={details?.artifact.name ?? selectedItem?.artifact.name ?? "Artifact"}
                 isLight={theme === "dawn"}

@@ -74,6 +74,8 @@ interface ReviewLocation {
   readonly artifactId: string | null;
   /** Follow the artifact's current version instead of one saved version. */
   readonly live?: boolean;
+  /** Open read-only: no comments, no annotation. */
+  readonly noComments?: boolean;
   readonly mode: ReviewMode | null;
   readonly path: string | null;
   readonly projectId: string | null;
@@ -101,6 +103,7 @@ export function readReviewLocation(query = window.location.search): ReviewLocati
     artifactId: search.get("artifact"),
     live,
     mode: mode === "annotate" || mode === "interact" ? mode : null,
+    noComments: search.get("comments") === "off",
     path: search.get("path"),
     projectId: search.get("project"),
     versionId: live ? null : version,
@@ -118,6 +121,7 @@ export function reviewHref(location: ReviewLocation): string {
   if (location.live === true) search.set("version", liveVersion);
   else if (location.versionId !== null) search.set("version", location.versionId);
   if (location.path !== null) search.set("path", location.path);
+  if (location.noComments === true) search.set("comments", "off");
   if (location.view !== null) search.set("view", location.view);
   return search.size === 0 ? "/review" : `/review?${search}`;
 }

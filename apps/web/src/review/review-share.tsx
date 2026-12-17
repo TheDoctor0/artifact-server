@@ -1,4 +1,5 @@
 import {
+  ArrowDown01Icon,
   ArrowLeft01Icon,
   ArrowRight01Icon,
   Cancel01Icon,
@@ -15,7 +16,7 @@ import {CopyField} from "./copy-field.tsx";
 import {ShareAccess} from "./review-share-access.tsx";
 import {AgentReview} from "./review-share-agent.tsx";
 
-type ShareScreen = "access" | "agents" | "overview";
+type ShareScreen = "access" | "agents" | "links" | "overview";
 
 interface ReviewShareControlProps {
   readonly canManageAccess: boolean;
@@ -26,24 +27,24 @@ interface ReviewShareControlProps {
   readonly principal: Principal;
   readonly selectedPath: string | null;
   readonly selectedVersion: ArtifactVersion | null;
-  readonly supportsMode: boolean;
   readonly triggerClassName: string;
 }
 
 /** Both headers offer the same stable link, exact-version Review link and raw entry URL. */
 export function ReviewShareControl({
   canManageAccess, details, initialMode, onArtifactChanged, onRefresh, principal, selectedPath,
-  selectedVersion, supportsMode, triggerClassName,
+  selectedVersion, triggerClassName,
 }: ReviewShareControlProps) {
   const [open, setOpen] = useState(false);
   const [screen, setScreen] = useState<ShareScreen>("overview");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [mode, setMode] = useState(initialMode);
+  const [allowComments, setAllowComments] = useState(true);
   const heading = useRef<HTMLHeadingElement>(null);
-  const backTo = useRef<"agents" | "access" | null>(null);
+  const backTo = useRef<"agents" | "access" | "links" | null>(null);
   const manage = useRef<HTMLButtonElement>(null);
   const agents = useRef<HTMLButtonElement>(null);
+  const links = useRef<HTMLButtonElement>(null);
 
   const updateOpen = (next: boolean): void => {
     if (busy && !next) return;
@@ -51,7 +52,7 @@ export function ReviewShareControl({
       backTo.current = null;
       setScreen("overview");
       setNotice(null);
-      setMode(supportsMode ? initialMode : null);
+      setAllowComments(true);
     }
     setOpen(next);
   };
@@ -60,6 +61,7 @@ export function ReviewShareControl({
     if (screen === "overview") {
       if (backTo.current === "access") manage.current?.focus();
       if (backTo.current === "agents") agents.current?.focus();
+      if (backTo.current === "links") links.current?.focus();
       return;
     }
     heading.current?.focus();
@@ -69,13 +71,14 @@ export function ReviewShareControl({
   const path = selectedPath !== null && selectedVersion?.manifest.entries.some((entry) => entry.path === selectedPath)
     ? selectedPath
     : null;
-  const reviewLink = selectedVersion === null ? "" : exactReviewLink(selectedVersion, path, mode);
+  const reviewLink = selectedVersion === null ? "" : exactReviewLink(selectedVersion, path, initialMode);
   const isPublic = details?.artifact.accessSetting === "public_link";
   const restricted = details?.artifact.accessSetting === "restricted";
+  const audience = isPublic ? "Anyone with the link" : restricted ? "Only the owner and admins" : "Signed-in members";
   const isCurrent = selectedVersion?.version.id === release?.version.id;
   const overview = screen === "overview";
   const showOverview = (): void => setScreen("overview");
-  const openScreen = (next: "access" | "agents"): void => {
+  const openScreen = (next: "access" | "agents" | "links"): void => {
     setNotice(null);
     backTo.current = next;
     setScreen(next);
@@ -119,7 +122,9 @@ export function ReviewShareControl({
                 )}
                 <div>
                   <h2 ref={heading} tabIndex={-1}>
-                    {overview ? details.artifact.name : screen === "access" ? "Artifact access" : "Review with an agent"}
+                    {overview
+                      ? details.artifact.name
+                      : screen === "access" ? "Artifact access" : screen === "links" ? "Other links" : "Review with an agent"}
                   </h2>
                   {overview ? null : <p>{details.artifact.name}</p>}
                 </div>
@@ -130,61 +135,64 @@ export function ReviewShareControl({
 
               {overview ? (
                 <div className="as-share-overview">
-                  <section className="as-share-review">
-                    <h3>Link</h3>
-                    <p>Always opens the newest version, now v{release.version.number}. Open tabs update by themselves.</p>
-                    {supportsMode ? (
-                      <label className="as-share-mode">
-                        Open in
-                        <select
-                          value={mode ?? ""}
-                          onChange={(event) => {
-                            const next = event.currentTarget.value;
-                            setMode(next === "interact" || next === "annotate" ? next : null);
-                          }}
-                        >
-                          <option value="">Default ({details.artifact.reviewMode === "interact" ? "Interact" : "Annotate"})</option>
-                          <option value="interact">Interact</option>
-                          <option value="annotate">Annotate</option>
-                        </select>
-                      </label>
-                    ) : null}
-                    <CopyField action="Copy link" label="Link" primary value={liveLink(details.links.artifact, mode)} />
-                    <div className="as-share-audience-row">
-                      <p className="as-share-audience">
-                        <HugeiconsIcon aria-hidden="true" icon={isPublic ? Globe02Icon : SecurityLockIcon} size={15} />
-                        {isPublic
-                          ? "Anyone with the link"
-                          : restricted
-                            ? "Only the owner and installation administrators"
-                            : "Signed-in members only"}
-                      </p>
+                  <section className="as-share-main">
+                    <div className="as-share-main__row">
                       {canManageAccess ? (
-                        <button className="as-button" onClick={() => openScreen("access")} ref={manage} type="button">
-                          Manage access
+                        <button
+                          aria-label={`${audience}, manage access`}
+                          className="as-share-audience-trigger"
+                          onClick={() => openScreen("access")}
+                          ref={manage}
+                          type="button"
+                        >
+                          <span aria-hidden="true" className="as-share-audience-trigger__icon">
+                            <HugeiconsIcon icon={isPublic ? Globe02Icon : SecurityLockIcon} size={15} strokeWidth={1.8} />
+                          </span>
+                          {audience}
+                          <HugeiconsIcon aria-hidden="true" icon={ArrowDown01Icon} size={14} strokeWidth={1.8} />
                         </button>
-                      ) : null}
+                      ) : (
+                        <span className="as-share-audience-trigger" data-static="true">
+                          <span aria-hidden="true" className="as-share-audience-trigger__icon">
+                            <HugeiconsIcon icon={isPublic ? Globe02Icon : SecurityLockIcon} size={15} strokeWidth={1.8} />
+                          </span>
+                          {audience}
+                        </span>
+                      )}
+                      <CopyField
+                        action={isPublic ? "Copy link" : "Copy private link"}
+                        compact
+                        label="Link"
+                        primary
+                        value={liveLink(details.links.artifact, allowComments)}
+                      />
                     </div>
+                    <label className="as-share-switch">
+                      <input
+                        checked={allowComments}
+                        onChange={(event) => setAllowComments(event.currentTarget.checked)}
+                        role="switch"
+                        type="checkbox"
+                      />
+                      <span>Allow comments</span>
+                    </label>
+                    <p className="as-share-hint">
+                      Always opens the newest version, now v{release.version.number}
+                      {allowComments ? "." : ", without comments."}
+                    </p>
                     {notice === null ? null : (
                       <p className="as-share-message" data-tone="notice" role="status">{notice}</p>
                     )}
                   </section>
-                  <section className="as-share-files">
-                    <div>
-                      <h4>This version (v{selectedVersion.version.number})</h4>
-                      <p className="as-share-path">{path ?? selectedVersion.manifest.entryPath}</p>
-                      <p>Keeps opening this version and its discussion after newer versions.</p>
-                      <CopyField label="Review link" value={reviewLink} />
-                    </div>
-                    <div>
-                      <h4>Raw version {selectedVersion.version.number}</h4>
-                      <p>
-                        {isCurrent && isPublic ? "Public while current" : restricted ? "Restricted" : "Private"} · {selectedVersion.manifest.entryPath} · without comments
-                      </p>
-                      {isPublic && isCurrent ? null : <p>Open raw from Review first to authorize this browser.</p>}
-                      <CopyField label="raw link" value={selectedVersion.links.version} />
-                    </div>
-                  </section>
+                  <button
+                    className="as-share-agents"
+                    onClick={() => openScreen("links")}
+                    ref={links}
+                    type="button"
+                  >
+                    Other links
+                    <HugeiconsIcon aria-hidden="true" icon={ArrowRight01Icon} size={17} />
+                  </button>
                   <button
                     className="as-share-agents"
                     onClick={() => openScreen("agents")}
@@ -195,6 +203,23 @@ export function ReviewShareControl({
                     <HugeiconsIcon aria-hidden="true" icon={ArrowRight01Icon} size={17} />
                   </button>
                 </div>
+              ) : screen === "links" ? (
+                <section className="as-share-files">
+                  <div>
+                    <h4>This version (v{selectedVersion.version.number})</h4>
+                    <p className="as-share-path">{path ?? selectedVersion.manifest.entryPath}</p>
+                    <p>Keeps opening this version and its discussion after newer versions.</p>
+                    <CopyField label="Review link" value={reviewLink} />
+                  </div>
+                  <div>
+                    <h4>Raw version {selectedVersion.version.number}</h4>
+                    <p>
+                      {isCurrent && isPublic ? "Public while current" : restricted ? "Restricted" : "Private"} · {selectedVersion.manifest.entryPath} · without comments
+                    </p>
+                    {isPublic && isCurrent ? null : <p>Open raw from Review first to authorize this browser.</p>}
+                    <CopyField label="raw link" value={selectedVersion.links.version} />
+                  </div>
+                </section>
               ) : screen === "agents" ? (
                 <AgentReview
                   details={details}
@@ -226,11 +251,11 @@ export function ReviewShareControl({
   );
 }
 
-/** The stable artifact link, carrying a chosen Review mode when there is one. */
-function liveLink(artifactLink: string, mode: ReviewMode | null): string {
+/** The stable artifact link; without comments it opens Review read-only. */
+function liveLink(artifactLink: string, allowComments: boolean): string {
   const url = new URL(artifactLink);
-  if (mode === null) url.searchParams.delete("mode");
-  else url.searchParams.set("mode", mode);
+  if (allowComments) url.searchParams.delete("comments");
+  else url.searchParams.set("comments", "off");
   return url.toString();
 }
 

@@ -21,7 +21,10 @@ export function installScrollKeeper(restore: ScrollPosition | null): void {
   const position = (): ScrollPosition => {
     let best: {readonly id: string; readonly top: number} | null = null;
     for (const element of document.querySelectorAll("[id]")) {
-      const top = element.getBoundingClientRect().top;
+      const box = element.getBoundingClientRect();
+      // Unrendered elements (SVG symbols, hidden templates) report a zero box.
+      if (box.width === 0 && box.height === 0) continue;
+      const top = box.top;
       if (top > 8 || (best !== null && top <= best.top)) continue;
       const placement = getComputedStyle(element).position;
       if (placement === "fixed" || placement === "sticky") continue;
@@ -41,16 +44,29 @@ export function installScrollKeeper(restore: ScrollPosition | null): void {
       window.parent.postMessage({type: "as-scroll", ...position()}, "*");
     }, 250);
   }, {passive: true});
-  const settle = (): void => {
-    if (restore !== null) {
-      const target = restore.anchor === null ? null : document.getElementById(restore.anchor);
-      const scrollable = root.scrollHeight - window.innerHeight;
-      window.scrollTo(0, target === null
+  const place = (): void => {
+    if (restore === null) return;
+    const target = restore.anchor === null ? null : document.getElementById(restore.anchor);
+    const scrollable = root.scrollHeight - window.innerHeight;
+    // Authored pages often set smooth scrolling; the reader must not watch it.
+    window.scrollTo({
+      behavior: "instant",
+      top: target === null
         ? restore.ratio * scrollable
-        : target.getBoundingClientRect().top + window.scrollY + restore.offset);
-    }
-    window.parent.postMessage({type: "as-document-ready"}, "*");
-    window.parent.postMessage({type: "as-scroll", ...position()}, "*");
+        : target.getBoundingClientRect().top + window.scrollY + restore.offset,
+    });
+  };
+  const settle = (): void => {
+    place();
+    // Web fonts and late layout move the anchor; place again once they settle.
+    void document.fonts.ready.then(() => {
+      window.requestAnimationFrame(() => {
+        place();
+        window.parent.postMessage({type: "as-document-ready"}, "*");
+        window.parent.postMessage({type: "as-scroll", ...position()}, "*");
+      });
+      return undefined;
+    });
   };
   if (document.readyState === "complete") settle();
   else window.addEventListener("load", settle, {once: true});

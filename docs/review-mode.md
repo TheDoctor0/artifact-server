@@ -18,15 +18,11 @@ Open **Keyboard shortcuts** in the catalog footer to see the available keys or t
 
 ## Share a review
 
-Open **Share** and select **Copy link**. Choose **Interact** or **Annotate** under **Open in** to add that choice to the link. It has no effect on the saved default.
+Open **Share**. The first row shows who can open the artifact and **Copy private link** (**Copy link** once it is public). Select the audience to change access; **Allow comments** (on by default) decides whether the link opens with comments or read-only. Links always open in the artifact's default mode, Interact unless the artifact was created in Annotate.
 
-| Destination | What the recipient opens |
-| --- | --- |
-| Link | The artifact link, `/artifacts/<artifact-id>`. It always opens the newest version. See [The live link](#the-live-link). |
-| This version | The selected version, file and discussion, even after newer versions, subject to the recipient's access. |
-| Raw version | The selected version's entry file without Review. For a private version, first open the raw artifact from Review to authorize the browser. |
+**Other links** holds the exact-version Review link, which keeps opening the selected version and its discussion after newer versions, and the raw entry file without Review. For a private version, first open the raw artifact from Review to authorize the browser. **Review with an agent** prepares a prompt for an agent.
 
-**Make public** (or **Manage access**) changes who can open the artifact. Even while viewing an older version, the public link serves the current release. Check its version before saving. If the version or the audience changed, review the refreshed details and choose again.
+Even while viewing an older version, a public link serves the current release. Check its version before saving access. If the version or the audience changed, review the refreshed details and choose again.
 
 ## The live link
 
@@ -38,7 +34,7 @@ Open **Share** and select **Copy link**. Choose **Interact** or **Annotate** und
 | Not signed in | Sign in, then full-screen Review | A viewer showing the current version, without comments |
 | Signed in, may not read it | Not found, as for an unknown id | A viewer showing the current version |
 
-A browser on the link stays on the newest version. Review asks every 7 seconds while the tab is visible and nothing while it is hidden. A new version replaces the page in place, at the same section, and the version chip changes. While a comment draft is open the switch waits and shows **vN ready · Update**. Opening an older version from History leaves live mode; **Back to live** returns. In Review the address reads `version=latest`, so a refresh stays live.
+`?comments=off` (the **Allow comments** switch) opens the same live view read-only: no comment list, markers or annotation. A browser on the link stays on the newest version. Review asks every 7 seconds while the tab is visible and nothing while it is hidden. A new version replaces the page in place, at the same section, and the version chip changes. While a comment draft is open the switch waits and shows **vN ready · Update**. Opening an older version from History leaves live mode; **Back to live** returns. In Review the address reads `version=latest`, so a refresh stays live.
 
 The public viewer polls `GET /artifacts/<artifact-id>/current`, which answers only for public artifacts. It starts each new version at the top of the page. Scripts and agents that fetch the link without asking for a page still get a redirect to the raw current version of a public artifact.
 

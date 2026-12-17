@@ -1590,6 +1590,7 @@ select:focus-visible {
   background: var(--as-surface-raised);
 }
 
+.as-focus-options__menu > * > svg,
 .as-focus-options__download svg {
   height: 1.125rem;
   width: 1.125rem;
@@ -3872,6 +3873,13 @@ select:focus-visible {
 
   .as-button--primary:hover:not(:disabled) {
     background: color-mix(in oklab, var(--as-action) 90%, var(--as-on-action));
+  }
+
+  .as-focus-controls .as-focus-controls__share:hover:not(:disabled),
+  .as-focus-controls .as-focus-controls__share[data-popup-open] {
+    background: color-mix(in oklab, var(--as-action) 86%, var(--as-on-action));
+    border-color: transparent;
+    color: var(--as-on-action);
   }
 
   .as-button--secondary:hover:not(:disabled) {
