@@ -3,7 +3,7 @@ import {expect, test} from "@playwright/test";
 import {z} from "zod";
 
 import {ApiClient, issueApiKey, signInAdministrator} from "../support/agent-dispatch.js";
-import {publishNew} from "../support/publishing.js";
+import {publishNew} from "./annotate-publishing.js";
 import {localLogin, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
 import {createThreadOverApi, listThreadsOverApi} from "./comment-api.js";
 import {

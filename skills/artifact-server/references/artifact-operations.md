@@ -20,7 +20,7 @@ The publish command always returns structured JSON. Do not add a `--json` flag.
 artifactserver publish "<path>" --profile "<profile>" --server "<origin>" --project "<project-id>" --name "<name>"
 ```
 
-Optional creation flags are repeatable `--tag`, `--public`, `--entry`, and `--review-mode annotate|interact`. Account-required access and Annotate mode are the defaults. Select Interact when the user wants an HTML prototype to accept clicks immediately. `--review-mode` cannot be combined with `--artifact`; a new version preserves the artifact default.
+Optional creation flags are repeatable `--tag`, `--public`, `--entry`, and `--review-mode annotate|interact`. Account-required access and Interact mode are the defaults. Select Annotate when the user wants the artifact to open ready for comments. `--review-mode` cannot be combined with `--artifact`; a new version preserves the artifact default.
 
 ### Publish a new version
 

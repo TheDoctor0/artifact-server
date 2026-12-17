@@ -10,7 +10,7 @@ An author can make an HTML prototype open ready for interaction while keeping An
 
 ## Artifact metadata
 
-`ArtifactRecord.reviewMode` is required and is either `annotate` or `interact`. Creation inputs may omit it; omission means `annotate`. The default belongs to the artifact, not a version or manifest, and survives new versions, restoration, and reads from SQLite, PostgreSQL, or D1. Each adapter follows its existing migration scheme to initialize legacy artifacts to `annotate`.
+`ArtifactRecord.reviewMode` is required and is either `annotate` or `interact`. Creation inputs may omit it; omission means `interact` (changed from `annotate` in this fork, see the note below). The default belongs to the artifact, not a version or manifest, and survives new versions, restoration, and reads from SQLite, PostgreSQL, or D1. Each adapter follows its existing migration scheme to initialize legacy artifacts to `annotate`.
 
 Staged HTTP upload commit and MCP `artifact_commit_upload` accept `target.reviewMode` only for `target.kind: new_artifact`. CLI `publish --review-mode annotate|interact` forwards that creation choice. Combining an explicit CLI option with `--artifact` is rejected rather than silently changing existing metadata.
 
@@ -26,7 +26,7 @@ The initial HTML Review mode uses this precedence:
 
 1. An exact `mode=annotate` or `mode=interact` query value.
 2. The selected artifact's stored default.
-3. `annotate` when metadata is unavailable.
+3. `interact` when metadata is unavailable.
 
 Invalid query values are ignored. Review URL construction retains a valid mode override when changing artifact, version, file, or focus view. Browser history restores the mode associated with its URL. Once the reviewer manually changes mode with the existing toggle or Escape, data refresh and selected-version loading cannot overwrite that choice. Moving to another artifact without a link override uses that artifact's default.
 
@@ -40,3 +40,7 @@ Interact allows actual clicks to reach the isolated HTML frame; Annotate retains
 | `PRV-006` | Resolve initial HTML mode from URL and artifact metadata, allow real interaction, retain URL overrides through navigation and history, and preserve manual choices during refresh and version loading. |
 
 Requirements are `behavior_verified` with passing local evidence. A local run cannot establish live behavior on every supported deployment.
+
+## Fork note: Interact by default
+
+This fork makes `interact` the creation default and the browser fallback. Existing rows keep the value they stored, and migrations still initialize pre-mode artifacts to `annotate`. An explicit `annotate` and a `mode=annotate` link behave as before. A publication retry that omits the mode and spans the deploy of this change digests differently and receives an idempotency conflict instead of a replay.

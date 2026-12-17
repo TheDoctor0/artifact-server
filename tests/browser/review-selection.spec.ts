@@ -2,7 +2,7 @@ import {AxeBuilder} from "@axe-core/playwright";
 import {expect, test} from "@playwright/test";
 
 import {MutableClock} from "../support/agent-dispatch.js";
-import {publishNew, publishVersion} from "../support/publishing.js";
+import {publishNew, publishVersion} from "./annotate-publishing.js";
 import {localLogin, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
 import {createThreadOverApi, listThreadsOverApi} from "./comment-api.js";
 

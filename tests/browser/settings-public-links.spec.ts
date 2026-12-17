@@ -2,7 +2,7 @@ import {AxeBuilder} from "@axe-core/playwright";
 import {expect, test} from "@playwright/test";
 
 import {ApiClient} from "../support/agent-dispatch.js";
-import {publishNew, publishVersion} from "../support/publishing.js";
+import {publishNew, publishVersion} from "./annotate-publishing.js";
 import {fetchVersion} from "../support/runtime-harness.js";
 import {startBrowserFixture, stopBrowserFixture, type BrowserFixture} from "./browser-fixture.js";
 

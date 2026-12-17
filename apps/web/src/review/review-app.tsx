@@ -352,7 +352,7 @@ function ArtifactReview({
   // Markdown Preview or Source; kept while moving between versions and files.
   const [markdownSourceView, setMarkdownSourceView] = useState(false);
   const [htmlAnnotateModeActive, setHtmlAnnotateModeActive] = useState(
-    initialLocation.mode !== "interact",
+    initialLocation.mode === "annotate",
   );
   // History restores the URL's mode; refreshing details preserves manual choices.
   const reviewModeContext = `${projectId}:${selectedArtifactId}:${modeOverride}:${reviewModeRestoration}`;
@@ -371,7 +371,7 @@ function ArtifactReview({
     if (initialization.context !== reviewModeContext) {
       initialization.context = reviewModeContext;
       initialization.initialized = modeOverride !== null;
-      setHtmlAnnotateModeActive(modeOverride !== "interact");
+      setHtmlAnnotateModeActive(modeOverride === "annotate");
     }
     if (
       !initialization.initialized
@@ -379,7 +379,7 @@ function ArtifactReview({
       && details.artifact.projectId === projectId
     ) {
       initialization.initialized = true;
-      setHtmlAnnotateModeActive(details.artifact.reviewMode !== "interact");
+      setHtmlAnnotateModeActive(details.artifact.reviewMode === "annotate");
     }
   }, [details, modeOverride, projectId, reviewModeContext, selectedArtifactId]);
   const [homeOpen, setHomeOpen] = useState(false);

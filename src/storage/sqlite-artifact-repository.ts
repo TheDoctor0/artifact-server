@@ -1362,7 +1362,7 @@ export class SqliteArtifactRepository implements
         normalizeArtifactSearchText(command.name),
         storedAccessSetting(command.accessSetting).accessSetting,
         storedAccessSetting(command.accessSetting).restricted ? 1 : 0,
-        command.reviewMode ?? reviewModes.annotate,
+        command.reviewMode ?? reviewModes.interact,
         command.principalId,
         command.createdAt,
         binding === null ? null : binding.path,

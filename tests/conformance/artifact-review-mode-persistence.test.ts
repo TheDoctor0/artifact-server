@@ -63,12 +63,12 @@ describe("artifact review mode persistence", () => {
     principalId: "publisher", projectId, reviewMode,
   });
 
-  test("publication defaults to annotate and survives a restart", async () => {
+  test("publication defaults to interact and survives a restart", async () => {
     const {result} = await publish();
-    expect(result.artifact.reviewMode).toBe("annotate");
+    expect(result.artifact.reviewMode).toBe("interact");
     repository.close();
     repository = new SqliteArtifactRepository(databasePath);
-    expect(await repository.findArtifact(projectId, "art_review")).toMatchObject({reviewMode: "annotate"});
+    expect(await repository.findArtifact(projectId, "art_review")).toMatchObject({reviewMode: "interact"});
   });
 
   test("interact publication, mutation replay, and immutable version identity are durable", async () => {

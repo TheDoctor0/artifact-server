@@ -1,6 +1,6 @@
 import {expect, test} from "@playwright/test";
 
-import {publishNew, publishVersion} from "../support/publishing.js";
+import {publishNew, publishVersion} from "./annotate-publishing.js";
 import {
   localLogin,
   startBrowserFixture,

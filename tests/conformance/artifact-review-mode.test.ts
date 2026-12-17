@@ -39,7 +39,11 @@ describe("artifact review mode", () => {
     const legacy = await publishNew(server, installation, {
       accessSetting: "account_required", content: "legacy", idempotencyKey: "artifact_review_mode_default",
     });
-    expect(legacy.body.artifact.reviewMode).toBe("annotate");
+    expect(legacy.body.artifact.reviewMode).toBe("interact");
+    const annotated = await publishNew(server, installation, {
+      accessSetting: "account_required", content: "annotated", idempotencyKey: "artifact_review_mode_annotate", reviewMode: "annotate",
+    });
+    expect(annotated.body.artifact.reviewMode).toBe("annotate");
     const published = await publishNew(server, installation, {
       accessSetting: "account_required", content: "<button>Interact</button>",
       idempotencyKey: "artifact_review_mode_interact", reviewMode: "interact",
@@ -112,10 +116,10 @@ describe("artifact review mode", () => {
   test("a conflicting publication retry cannot change the original review default", async () => {
     const input = {accessSetting: "account_required" as const, content: "same bytes", idempotencyKey: "artifact_review_mode_retry"};
     const first = await publishNew(server, installation, input);
-    const explicit = await publishNew(server, installation, {...input, reviewMode: "annotate"});
+    const explicit = await publishNew(server, installation, {...input, reviewMode: "interact"});
     expect(explicit.body.replayed).toBe(true);
     expect(explicit.body.artifact.id).toBe(first.body.artifact.id);
-    await expect(publishNew(server, installation, {...input, reviewMode: "interact"}))
+    await expect(publishNew(server, installation, {...input, reviewMode: "annotate"}))
       .rejects.toThrow("HTTP 409");
   });
 });

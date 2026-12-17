@@ -7,7 +7,7 @@ import {
   publishVersion,
   uploadEveryStagedFile,
   type PublishResponse,
-} from "../support/publishing.js";
+} from "./annotate-publishing.js";
 import {listThreadsOverApi} from "./comment-api.js";
 import {localLogin, startBrowserFixture, stopBrowserFixture, type BrowserFixture} from "./browser-fixture.js";
 
@@ -230,7 +230,7 @@ test.describe("Native Markdown review", () => {
       const staged = await createStagedUpload(fixture.server, fixture.installation, "docs/readme.md", files);
       for (const response of await uploadEveryStagedFile(fixture.installation, staged.body, files)) expect(response.ok).toBe(true);
       const publication = (await commitStagedUpload(fixture.installation, staged.body, "markdown-preview-bundle", {
-        accessSetting: "account_required", kind: "new_artifact", name: "Markdown bundle",
+        accessSetting: "account_required", kind: "new_artifact", reviewMode: "annotate", name: "Markdown bundle",
       })).body;
       const next = (await publishVersion(fixture.server, fixture.installation, {
         artifactId: publication.artifact.id, content: "# New document\n\nNo previous feedback.\n",

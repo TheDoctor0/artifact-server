@@ -2,7 +2,7 @@
 
 HTML artifacts have two Review modes. **Annotate** captures clicks for comments. **Interact** lets clicks reach the artifact so people can use a prototype. The existing mode toggle and Escape shortcut remain available.
 
-Every artifact has a default `reviewMode`: `annotate` or `interact`. Existing artifacts and new artifacts without an explicit choice default to `annotate`. The default belongs to the artifact and remains through publication and restore of immutable versions.
+Every artifact has a default `reviewMode`: `annotate` or `interact`. New artifacts without an explicit choice default to `interact`. Artifacts created before Interact became the default keep the `annotate` value they stored. The default belongs to the artifact and remains through publication and restore of immutable versions.
 
 ## Review a file
 
@@ -33,7 +33,7 @@ Open **Share** and check the version and file under **Review version**. For an i
 With the CLI:
 
 ```sh
-artifactserver publish ./dist --name "Product prototype" --review-mode interact
+artifactserver publish ./dist --name "Design review" --review-mode annotate
 ```
 
 `--review-mode` applies only to a new artifact. It cannot be combined with `--artifact` when publishing a new version.
@@ -43,8 +43,8 @@ With MCP, include `reviewMode` in the `new_artifact` target of `artifact_commit_
 ```json
 {
   "kind": "new_artifact",
-  "name": "Product prototype",
-  "reviewMode": "interact"
+  "name": "Design review",
+  "reviewMode": "annotate"
 }
 ```
 
@@ -70,6 +70,6 @@ The project query is optional. The operation requires artifact-management permis
 
 Add `mode=interact` or `mode=annotate` to a Review URL. For example, add `&mode=interact` to the returned `links.review` URL, which already has query parameters.
 
-The initial mode is chosen in this order: a valid link override, the artifact's stored default, then `annotate`. An invalid mode value is ignored. Review navigation preserves a valid override, and browser back and forward restore it. Changing the mode with the toggle or Escape does not change the stored default. Refreshing Review data or changing the selected version does not reset a manual choice.
+The initial mode is chosen in this order: a valid link override, the artifact's stored default, then `interact`. An invalid mode value is ignored. Review navigation preserves a valid override, and browser back and forward restore it. Changing the mode with the toggle or Escape does not change the stored default. Refreshing Review data or changing the selected version does not reset a manual choice.
 
 Mode selection changes HTML Review interaction only. It does not change artifact access, sandboxing, raw-content links, or the presentation of image and video previews.

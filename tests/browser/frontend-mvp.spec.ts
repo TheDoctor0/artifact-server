@@ -15,7 +15,7 @@ import {
   publishVersion,
   type TestSiteFile,
   uploadEveryStagedFile,
-} from "../support/publishing.js";
+} from "./annotate-publishing.js";
 import {
   browserStorage,
   closeTopDialog,
@@ -1877,7 +1877,7 @@ document.documentElement.dataset.font = document.fonts.check('700 16px "Review L
     "frontend-private-multifile-v1",
     {
       accessSetting: "account_required",
-      kind: "new_artifact",
+      kind: "new_artifact", reviewMode: "annotate",
       name: "Private multi-file history",
       tags: ["private", "multi-file"],
     },
@@ -1956,7 +1956,7 @@ async function publishReviewMediaFixture(
     "frontend-review-media-fixture",
     {
       accessSetting: "account_required",
-      kind: "new_artifact",
+      kind: "new_artifact", reviewMode: "annotate",
       name: "Review media fixture",
       tags: ["media", "preview"],
     },
@@ -2004,7 +2004,7 @@ async function publishReviewDownloadFixture(
     "frontend-review-download-fixture",
     {
       accessSetting: "account_required",
-      kind: "new_artifact",
+      kind: "new_artifact", reviewMode: "annotate",
       name: "Download fixture",
       tags: ["download"],
     },

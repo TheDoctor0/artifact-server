@@ -137,7 +137,7 @@ const artifactSchema = z.object({
   id: z.string(),
   name: z.string(),
   projectId: z.string(),
-  reviewMode: reviewModeSchema.default("annotate"),
+  reviewMode: reviewModeSchema.default("interact"),
   tags: z.array(z.string()),
 });
 

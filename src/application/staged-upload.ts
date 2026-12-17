@@ -518,7 +518,7 @@ function makeStagedUploadService(
             projectId: project.id,
             source,
             tags: command.target.tags ?? [],
-            reviewMode: command.target.reviewMode ?? "annotate",
+            reviewMode: command.target.reviewMode ?? "interact",
             }));
         case "new_version":
           return yield* expirePublicationAtDeadline(signal,

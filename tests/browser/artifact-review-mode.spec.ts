@@ -21,11 +21,12 @@ test.describe("Artifact review mode", () => {
     {defaultMode: "interact", linkMode: "annotate", expected: "annotate"},
     {defaultMode: "interact", linkMode: null, expected: "interact"},
     {defaultMode: "interact", linkMode: "ANNOTATE", expected: "interact"},
-    {defaultMode: undefined, linkMode: "invalid", expected: "annotate"},
-    {defaultMode: undefined, linkMode: null, expected: "annotate"},
+    {defaultMode: undefined, linkMode: "invalid", expected: "interact"},
+    {defaultMode: undefined, linkMode: null, expected: "interact"},
+    {defaultMode: undefined, linkMode: "annotate", expected: "annotate"},
   ] as const) {
     const primary = scenario.defaultMode === "annotate" && scenario.linkMode === "interact";
-    test(`${primary ? "PRV-006-B: " : ""}artifact review mode: ${scenario.defaultMode ?? "legacy"} default with ${scenario.linkMode ?? "no"} override starts ${scenario.expected}`, async ({browser}) => {
+    test(`${primary ? "PRV-006-B: " : ""}artifact review mode: ${scenario.defaultMode ?? "omitted"} default with ${scenario.linkMode ?? "no"} override starts ${scenario.expected}`, async ({browser}) => {
       const fixture = await startBrowserFixture(browser);
       try {
         const input: PublishNewInput = {
@@ -101,6 +102,7 @@ test.describe("Artifact review mode", () => {
         accessSetting: "account_required",
         content: interactiveArtifact,
         idempotencyKey: "review-mode-refresh-first",
+        reviewMode: "annotate",
       });
       await publishVersion(fixture.server, fixture.installation, {
         artifactId: first.body.artifact.id,
@@ -199,6 +201,7 @@ test.describe("Artifact review mode", () => {
         content: interactiveArtifact,
         idempotencyKey: "review-mode-artifact-first",
         name: "Annotate fixture",
+        reviewMode: "annotate",
       });
       await publishNew(fixture.server, fixture.installation, {
         accessSetting: "account_required",
@@ -220,7 +223,7 @@ test.describe("Artifact review mode", () => {
     }
   });
 
-  test("artifact review mode: a manual Escape before initial details arrives remains selected", async ({browser}) => {
+  test("artifact review mode: an artifact without a stored choice opens in Interact even when details arrive late", async ({browser}) => {
     const fixture = await startBrowserFixture(browser);
     const requested = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
@@ -238,7 +241,6 @@ test.describe("Artifact review mode", () => {
       });
       await fixture.page.goto(normalReviewUrl(published.body.links.review).href);
       await requested.promise;
-      await fixture.page.keyboard.press("Escape");
       release.resolve();
       await expect(fixture.page.getByRole("button", {name: /^Interact mode/u})).toHaveAttribute("aria-pressed", "true");
       await fixture.page.frameLocator(".as-artifact-frame").frameLocator("iframe")

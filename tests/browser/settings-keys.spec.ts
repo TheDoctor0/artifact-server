@@ -3,7 +3,7 @@ import {z} from "zod";
 
 import {ApiClient} from "../support/agent-dispatch.js";
 import {setMemberStatusInStorage} from "../support/member-session.js";
-import {publishNew} from "../support/publishing.js";
+import {publishNew} from "./annotate-publishing.js";
 import {startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
 
 // Real, disposable credentials are visible during these checks. Do not record them.

@@ -246,7 +246,7 @@ function makePublishArtifactService(
     );
     const idempotencyKey = yield* parseIdempotencyKey(command.idempotencyKey);
     const tags = yield* parseArtifactTags(command.tags ?? []);
-    const reviewMode = command.reviewMode ?? "annotate";
+    const reviewMode = command.reviewMode ?? "interact";
     const inputDigest = newArtifactInputDigest({
       accessSetting: command.accessSetting,
       manifest: command.manifest,

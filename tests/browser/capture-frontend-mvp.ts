@@ -8,7 +8,7 @@ import {
   removeTestInstallation,
   startTestServer,
 } from "../support/runtime-harness.js";
-import {publishNew, publishVersion} from "../support/publishing.js";
+import {publishNew, publishVersion} from "./annotate-publishing.js";
 
 const outputDirectory = path.resolve("project/evidence/frontend-mvp");
 const installation = await createTestInstallation();

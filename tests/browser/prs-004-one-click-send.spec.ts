@@ -7,7 +7,7 @@ import {
   issueApiKey,
   signInAdministrator,
 } from "../support/agent-dispatch.js";
-import {publishNew} from "../support/publishing.js";
+import {publishNew} from "./annotate-publishing.js";
 import {
   browserStorage,
   localLogin,

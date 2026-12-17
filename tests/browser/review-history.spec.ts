@@ -1,7 +1,7 @@
 import {expect, test} from "@playwright/test";
 
 import {ApiClient, issueApiKey, signInAdministrator} from "../support/agent-dispatch.js";
-import {publishNew} from "../support/publishing.js";
+import {publishNew} from "./annotate-publishing.js";
 import {startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
 import {createThreadOverApi} from "./comment-api.js";
 import {htmlFile, publishFiles} from "./review-files-fixture.js";

@@ -1,6 +1,6 @@
 import {expect, test, type FrameLocator} from "@playwright/test";
 
-import {publishNew} from "../support/publishing.js";
+import {publishNew} from "./annotate-publishing.js";
 import {
   localLogin,
   startBrowserFixture,

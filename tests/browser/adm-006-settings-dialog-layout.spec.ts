@@ -1,7 +1,7 @@
 import {AxeBuilder} from "@axe-core/playwright";
 import {expect, type Locator, type Page, test} from "@playwright/test";
 
-import {publishNew} from "../support/publishing.js";
+import {publishNew} from "./annotate-publishing.js";
 import {localLogin, startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
 
 // Settings dialogs share one popup whose close button sits over its top right corner. The header beside it ends short
